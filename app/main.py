@@ -1,9 +1,74 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from langchain_openai import ChatOpenAI
+from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
+from app.agent.geocoding import geocoder
+from app.agent.restaurant_agent import RestaurantAgent
+from app.agent.tools import search_google_places
 from app.api.routes import router
+from app.config import settings
+from app.services.location_resolver import LocationResolver
+from app.services.result_assembler import ResultAssembler
+from app.services.search_service import SearchService
 
-app = FastAPI(title="Restaurant Finder")
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+OPENROUTER_BASE_URL ="https://openrouter.ai/api/v1"
+MODEL_TIMEOUT_SECONDS = 60
+# Cloud Run allows 10 concurrent requests per instance
+DB_POOL_SIZE = 10
+
+
+def build_model() -> ChatOpenAI:
+    return ChatOpenAI(
+        model=settings.model,
+        base_url=OPENROUTER_BASE_URL,
+        api_key=settings.openrouter_api_key.get_secret_value(),
+        temperature=0,
+        timeout=MODEL_TIMEOUT_SECONDS,
+        max_retries=2,
+    )
+
+
+def build_pool() -> ConnectionPool:
+    # PostgresSaver needs autocommit and dict_row. prepare_threshold=0 is needed because
+    # Neon's pooled connection runs through PgBouncer, which breaks prepared statements.
+    return ConnectionPool(
+        conninfo=settings.database_url.get_secret_value(),
+        max_size=DB_POOL_SIZE,
+        open=True,
+        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+    )
+
+
+def build_checkpointer(pool: ConnectionPool) -> PostgresSaver:
+    # Types LangGraph may rebuild from a saved checkpoint; others will be blocked in a future version
+    serde = JsonPlusSerializer(
+        allowed_msgpack_modules=[("app.agent.models", name) for name in ("FinalAnswer", "RankedPick", "Restaurant")]
+    )
+    return PostgresSaver(pool, serde=serde)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    pool = build_pool()
+    checkpointer = build_checkpointer(pool)
+    checkpointer.setup()
+    agent = RestaurantAgent(build_model(), [search_google_places], checkpointer)
+    app.state.search_service = SearchService(agent, LocationResolver(geocoder), ResultAssembler())
+    yield
+    pool.close()
+
+
+app = FastAPI(title="Restaurant Finder", lifespan=lifespan)
 app.include_router(router)
+# TODO Exercise 4: call register_error_handlers(app) here, once it is implemented
 # Mounted last so the API routes match first
 app.mount("/", StaticFiles(directory="static", html=True))

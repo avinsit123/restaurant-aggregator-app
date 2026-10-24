@@ -1,0 +1,237 @@
+import hashlib
+import inspect
+from datetime import datetime, timezone
+from typing import Literal
+
+from langchain_core.tools import StructuredTool
+from pydantic import BaseModel
+
+from app.agent.formatting import format_price_range, today_hours
+from app.agent.geocoding import GoogleApiError, SearchArea, distance_miles, geocoder, request_google, search_area
+from app.agent.models import Restaurant
+from app.config import settings
+
+GOOGLE_PLACES_BASE_URL = "https://places.googleapis.com"
+GOOGLE_PRICE_LEVELS = (
+    "PRICE_LEVEL_INEXPENSIVE",
+    "PRICE_LEVEL_MODERATE",
+    "PRICE_LEVEL_EXPENSIVE",
+    "PRICE_LEVEL_VERY_EXPENSIVE",
+)
+GOOGLE_PRICE_LEVEL_TO_TIER = {level: tier for tier, level in enumerate(GOOGLE_PRICE_LEVELS, start=1)}
+# Google boolean attribute -> label the model sees in `features` / `lacks`
+GOOGLE_ATTRIBUTE_LABELS = {
+    "outdoorSeating": "outdoor seating",
+    "goodForGroups": "group-friendly",
+    "goodForChildren": "kid-friendly",
+    "menuForChildren": "kids menu",
+    "reservable": "reservations",
+    "servesVegetarianFood": "vegetarian options",
+    "allowsDogs": "dog-friendly",
+    "liveMusic": "live music",
+    "servesCocktails": "cocktails",
+    "servesBeer": "beer",
+    "servesWine": "wine",
+    "servesCoffee": "coffee",
+    "servesDessert": "dessert",
+    "servesBreakfast": "breakfast",
+    "servesBrunch": "brunch",
+    "servesLunch": "lunch",
+    "servesDinner": "dinner",
+}
+CLOSED_BUSINESS_STATUSES = {"CLOSED_PERMANENTLY", "CLOSED_TEMPORARILY"}
+SUMMARY_MAX_CHARS = 300
+# Enterprise + Atmosphere tier: one search is billed at the highest tier among these fields
+GOOGLE_FIELD_MASK = ",".join(
+    f"places.{field}"
+    for field in (
+        "id", "displayName", "shortFormattedAddress", "location", "types",
+        "primaryTypeDisplayName", "businessStatus", "googleMapsUri",
+        "rating", "userRatingCount", "priceLevel", "priceRange",
+        "reviewSummary", "generativeSummary", "editorialSummary",
+        "parkingOptions", *GOOGLE_ATTRIBUTE_LABELS,
+        "nationalPhoneNumber", "websiteUri", "currentOpeningHours", "utcOffsetMinutes",
+    )
+)
+# Kept on the artifact for the frontend, left out of the model's text
+FRONTEND_ONLY_FIELDS = {"coords", "maps_url", "provider_id", "today_hours", "phone", "website"}
+SHORT_ID_LENGTH = 6
+# Google tags nearly every result with these; they cost tokens and carry no signal
+GENERIC_GOOGLE_TYPES = {"restaurant", "food", "point_of_interest", "establishment"}
+
+
+def _search_google_places(
+    text_query: str,
+    location: str,
+    max_price_tier: Literal[1, 2, 3, 4] | None = None,
+    within_miles: float | None = None,
+) -> tuple[str, list[Restaurant]]:
+    """Search Google Places Text Search for restaurants matching a natural-language request.
+
+    Google interprets full sentences and ranks results by relevance, so describe what
+    the user wants: cuisine, dishes, vibe, occasion and dietary needs, e.g.
+    "quiet vegan ramen spot good for a date". Returns at most 20 open places, each with
+    rating, price tier, a short summary and confirmed features/lacks when Google has them.
+
+    Args:
+        text_query: Natural-language description of one kind of place, e.g. "spicy
+            vegetarian food". Do not include the location or several place names.
+        location: Neighborhood, city or address including the city, e.g. "Capitol Hill,
+            Seattle". Results are restricted to this area. Never "near me".
+        max_price_tier: Price ceiling using Google's price levels: 1 = inexpensive,
+            2 = moderately priced, 3 = expensive, 4 = very expensive. Results include
+            every level up to the ceiling. Google publishes no dollar ranges; as a rough
+            guide 1 is under ~$25 per person, 2 is $25-50, 3 is $50-100, 4 is over $100.
+            Setting it may drop places with no price data, so set it only when the user
+            states or clearly implies a budget ("cheap" -> 1, "under $40" -> 2).
+        within_miles: Only when the user states a distance, e.g. "within 2 miles" -> 2.
+            Omit it otherwise; the search then covers the whole location.
+    """
+    try:
+        area = search_area(location, within_miles, geocoder)
+        if area is None:
+            return unresolved_location_text(location), []
+        places = fetch_places(text_query, area, max_price_tier)
+    except GoogleApiError as error:
+        return search_failed_text(error), []
+
+    restaurants = normalize_google_results(places, datetime.now(timezone.utc))
+    restaurants = apply_search_area(restaurants, area)
+    return to_model_text(restaurants, area), restaurants
+
+
+def field_guide(model: type[BaseModel], exclude: set[str]) -> str:
+    return "\n".join(
+        f"- {name}: {field.description}"
+        for name, field in model.model_fields.items()
+        if name not in exclude and field.description
+    )
+
+
+# The model never sees a tool's output schema, so field meanings go into the tool's description
+SEARCH_DOCSTRING = inspect.getdoc(_search_google_places).split("\n\nArgs:")[0]
+TOOL_DESCRIPTION = (
+    SEARCH_DOCSTRING
+    + "\n\nEach result starts with a line naming the area that was searched. "
+    + "Each row after it has these fields:\n"
+    + field_guide(Restaurant, FRONTEND_ONLY_FIELDS)
+)
+
+search_google_places = StructuredTool.from_function(
+    func=_search_google_places,
+    name="search_google_places",
+    description=TOOL_DESCRIPTION,
+    response_format="content_and_artifact",
+    parse_docstring=True,
+)
+
+
+def fetch_places(text_query: str, area: SearchArea, max_price_tier: int | None) -> list[dict]:
+    headers = {
+        "X-Goog-Api-Key": settings.google_places_api_key.get_secret_value(),
+        "X-Goog-FieldMask": GOOGLE_FIELD_MASK,
+        "Content-Type": "application/json",
+    }
+    # The area is a hard restriction, so the location stays out of the query text
+    body = {"textQuery": text_query, "locationRestriction": area.viewport.to_google()}
+    if max_price_tier:
+        body["priceLevels"] = list(GOOGLE_PRICE_LEVELS[:max_price_tier])
+
+    data = request_google("POST", f"{GOOGLE_PLACES_BASE_URL}/v1/places:searchText", headers=headers, json=body)
+    return data.get("places", [])
+
+
+def short_id(prefix: str, provider_id: str) -> str:
+    # The model must copy ids into its answer; long random provider ids get miscopied.
+    # A hash keeps the same place on the same short id across searches without shared state.
+    digest = hashlib.sha1(provider_id.encode()).hexdigest()[:SHORT_ID_LENGTH]
+    return f"{prefix}:{digest}"
+
+
+def unresolved_location_text(location: str) -> str:
+    return f"Could not find location '{location}'. Retry with a neighborhood or address plus the city."
+
+
+def search_failed_text(error: GoogleApiError) -> str:
+    return f"Search failed ({error}). Retry once or answer with what you have."
+
+
+def apply_search_area(restaurants: list[Restaurant], area: SearchArea) -> list[Restaurant]:
+    for restaurant in restaurants:
+        if restaurant.coords:
+            restaurant.distance_miles = round(distance_miles(area.location.center, restaurant.coords), 1)
+    if area.within_miles is None:
+        return restaurants
+    # The search box's corners reach past the radius, so trim to the true circle
+    return [r for r in restaurants if r.distance_miles is None or r.distance_miles <= area.within_miles]
+
+
+def to_model_text(restaurants: list[Restaurant], area: SearchArea) -> str:
+    if not restaurants:
+        return f"{area.describe()}\nNo results. Try a broader query."
+    # exclude_defaults also drops empty features/lacks, which would otherwise read as "known: none"
+    rows = (r.model_dump_json(exclude_defaults=True, exclude=FRONTEND_ONLY_FIELDS) for r in restaurants)
+    return "\n".join([area.describe(), *rows])
+
+
+def normalize_google_results(places: list[dict], now_utc: datetime) -> list[Restaurant]:
+    candidates = []
+    for p in places:
+        if p.get("businessStatus") in CLOSED_BUSINESS_STATUSES:
+            continue
+        loc = p.get("location") or {}
+        coords = (
+            (loc["latitude"], loc["longitude"])
+            if "latitude" in loc and "longitude" in loc
+            else None
+        )
+        features, lacks = google_attributes(p)
+        candidates.append(Restaurant(
+            id=short_id("gp", p.get("id")),
+            provider_id=p.get("id"),
+            name=(p.get("displayName") or {}).get("text"),
+            address=p.get("shortFormattedAddress"),
+            categories=[t for t in p.get("types", []) if t not in GENERIC_GOOGLE_TYPES],
+            coords=coords,
+            primary_type=(p.get("primaryTypeDisplayName") or {}).get("text"),
+            rating=p.get("rating"),
+            rating_count=p.get("userRatingCount"),
+            price_tier=GOOGLE_PRICE_LEVEL_TO_TIER.get(p.get("priceLevel")),
+            price_range=format_price_range(p.get("priceRange")),
+            summary=google_summary(p),
+            features=features,
+            lacks=lacks,
+            open_now=(p.get("currentOpeningHours") or {}).get("openNow"),
+            today_hours=today_hours(p, now_utc),
+            phone=p.get("nationalPhoneNumber"),
+            website=p.get("websiteUri"),
+            maps_url=p.get("googleMapsUri"),
+        ))
+    return candidates
+
+
+def google_summary(place: dict) -> str | None:
+    # Prefer review-based summaries: they describe the experience, editorial ones the concept
+    candidates = [
+        ((place.get("reviewSummary") or {}).get("text") or {}).get("text"),
+        ((place.get("generativeSummary") or {}).get("overview") or {}).get("text"),
+        (place.get("editorialSummary") or {}).get("text"),
+    ]
+    summary = next((text for text in candidates if text), None)
+    if summary and len(summary) > SUMMARY_MAX_CHARS:
+        summary = summary[:SUMMARY_MAX_CHARS].rstrip() + "..."
+    return summary
+
+
+def google_attributes(place: dict) -> tuple[list[str], list[str]]:
+    features, lacks = [], []
+    for field, label in GOOGLE_ATTRIBUTE_LABELS.items():
+        if place.get(field) is True:
+            features.append(label)
+        elif place.get(field) is False:
+            lacks.append(label)
+
+    parking = place.get("parkingOptions")
+    if parking:
+        (features if any(parking.values()) else lacks).append("parking")
+    return features, lacks
