@@ -40,10 +40,13 @@ def build_model() -> ChatOpenAI:
 def build_pool() -> ConnectionPool:
     # PostgresSaver needs autocommit and dict_row. prepare_threshold=0 is needed because
     # Neon's pooled connection runs through PgBouncer, which breaks prepared statements.
+    # Neon suspends an idle database after about 5 minutes, which silently kills the pool's idle
+    # connections. check tests a connection when it is handed out and replaces a dead one.
     return ConnectionPool(
         conninfo=settings.database_url.get_secret_value(),
         max_size=DB_POOL_SIZE,
         open=True,
+        check=ConnectionPool.check_connection,
         kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
     )
 
