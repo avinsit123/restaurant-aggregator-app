@@ -26,17 +26,20 @@ from uuid import UUID
 from fastapi import APIRouter
 
 from app.api.schemas import RefinementRequest, SearchRequest, SearchResponse
+from app.api.deps import SearchServiceDep
 
 router = APIRouter()
 
 
-def create_search(body: SearchRequest) -> SearchResponse:
-    raise NotImplementedError("Exercise 3: see the low-level design")
+@router.post("/searches", response_model=SearchResponse)
+def create_search(body: SearchRequest, search_service: SearchServiceDep) -> SearchResponse:
+    return search_service.start(body.query, body.coords)
+    
 
+@router.post("/searches/{search_id}/refinements", response_model=SearchResponse)
+def refine_search(search_id: UUID, body: RefinementRequest, search_service: SearchServiceDep) -> SearchResponse:
+    return search_service.refine(search_id, body.message, body.coords)
 
-def refine_search(search_id: UUID, body: RefinementRequest) -> SearchResponse:
-    raise NotImplementedError("Exercise 3: see the low-level design")
-
-
+@router.get("/healthz")
 def healthz() -> dict:
-    raise NotImplementedError("Exercise 3: see the low-level design")
+    return {"status" : "ok"}

@@ -18,15 +18,75 @@ distance_miles lives in app/agent/geocoding.py.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from app.api.schemas import Coords, SearchResponse
+from app.agent.geocoding import distance_miles
+from app.agent.models import Restaurant
+from app.api.schemas import Coords, RestaurantView, ResultItem, SearchResponse
 
 if TYPE_CHECKING:
     from app.agent.restaurant_agent import AgentResult
 
+logger = logging.getLogger(__name__)
+
 
 class ResultAssembler:
     def assemble(self, search_id: UUID, result: AgentResult, user_coords: Coords | None) -> SearchResponse:
-        raise NotImplementedError("Exercise 6: see the low-level design")
+        answer = result.answer
+        results: list[ResultItem] = []
+
+        if answer.status != "needs_location":
+            for pick in answer.picks:
+                restaurant = result.candidates.get(pick.candidate_id)
+                if restaurant is None:
+                    logger.warning("Search %s: model picked unknown id %s; skipping", search_id, pick.candidate_id)
+                    continue
+
+                restaurant_view = self.convert_restaurant_to_restaurant_view(restaurant_details=restaurant)
+                restaurant_view.distance_from_user_miles = self.distance_from_user_miles(user_coords, restaurant)
+                results.append(
+                    ResultItem(
+                        restaurant=restaurant_view,
+                        why=pick.reason,
+                        matched=pick.matched,
+                        caveats=pick.caveats,
+                    )
+                )
+
+        return SearchResponse(
+            search_id=search_id,
+            status=answer.status,
+            interpreted_query=answer.interpreted_query,
+            assumptions=answer.assumptions,
+            results=results,
+        )
+
+    def distance_from_user_miles(self, user_coords: Coords | None, restaurant: Restaurant) -> float | None:
+        if user_coords is None or restaurant.coords is None:
+            return None
+        return round(distance_miles((user_coords.lat, user_coords.lng), restaurant.coords), 1)
+
+    def convert_restaurant_to_restaurant_view(self, restaurant_details: Restaurant) -> RestaurantView:
+        coords = None
+        if restaurant_details.coords is not None:
+            lat, lng = restaurant_details.coords
+            coords = Coords(lat=lat, lng=lng)
+
+        return RestaurantView(
+            id=restaurant_details.id,
+            name=restaurant_details.name,
+            address=restaurant_details.address,
+            primary_type=restaurant_details.primary_type,
+            price_range=restaurant_details.price_range,
+            today_hours=restaurant_details.today_hours,
+            phone=restaurant_details.phone,
+            website=restaurant_details.website,
+            maps_url=restaurant_details.maps_url,
+            rating=restaurant_details.rating,
+            rating_count=restaurant_details.rating_count,
+            price_tier=restaurant_details.price_tier,
+            open_now=restaurant_details.open_now,
+            coords=coords,
+        )

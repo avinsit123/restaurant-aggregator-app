@@ -7,8 +7,15 @@ alias endpoints use as a parameter type. Add it once SearchService exists
 (build order step 6).
 """
 
-from fastapi import Request
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from app.services.search_service import SearchService
 
 
-def get_search_service(request: Request):
-    raise NotImplementedError("Exercise 3: see the low-level design")
+def get_search_service(request: Request) -> SearchService:
+    return request.app.state.search_service
+
+
+SearchServiceDep = Annotated[SearchService, Depends(get_search_service)]

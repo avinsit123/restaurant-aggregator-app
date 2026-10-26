@@ -28,12 +28,40 @@ time zone.
 Done when: every example above returns the expected value.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
+
+DAYS_IN_WEEK = 7
 
 
 def format_price_range(price_range: dict | None) -> str | None:
-    raise NotImplementedError("Exercise 5: see the low-level design")
+    
+    if price_range is None:
+        return None
+    start_price = (price_range.get("startPrice", {}) or {}).get("units")
+    if start_price is None:
+        return None
+    
+    end_price = (price_range.get("endPrice", {}) or {}).get("units")
+    currency_code = (price_range.get("startPrice") or {}).get("currencyCode")
+    display_symbol = "$" if currency_code == "USD" else currency_code
+
+    currency_string = display_symbol + " "
+    currency_string +=  start_price
+    if end_price is not None:
+        currency_string += "-" + end_price
+    else: 
+        currency_string += "+"
+    return currency_string
 
 
 def today_hours(place: dict, now_utc: datetime) -> str | None:
-    raise NotImplementedError("Exercise 5: see the low-level design")
+    descriptions = (place.get("currentOpeningHours") or {}).get("weekdayDescriptions")
+    offset_minutes = place.get("utcOffsetMinutes")
+    if not descriptions or len(descriptions) != DAYS_IN_WEEK or offset_minutes is None:
+        return None
+
+    local_now = now_utc + timedelta(minutes=offset_minutes)
+    entry = descriptions[local_now.weekday()]
+
+    _, _, hours = entry.partition(": ")
+    return hours or None

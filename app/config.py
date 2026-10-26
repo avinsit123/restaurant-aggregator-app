@@ -31,4 +31,22 @@ Once you have implemented the class, replace `settings = None` below with
 
 # TODO Exercise 1: define Settings(BaseSettings) and replace this with Settings().
 # Until then the app fails clearly the first time anything uses a setting.
-settings = None
+
+from pydantic_settings import BaseSettings, SettingsConfigDict 
+from pydantic import SecretStr
+
+class Settings(BaseSettings):
+
+  model_config = SettingsConfigDict(env_file=(".env" , ".env.local"), extra="ignore", hide_input_in_errors=True)
+  google_places_api_key: SecretStr 
+  openrouter_api_key: SecretStr 
+  database_url: SecretStr
+  model: str = "anthropic/claude-haiku-4.5"
+  max_model_calls: int = 6
+  max_search_calls: int = 4 
+  http_timeout_seconds : float = 15 
+  
+
+
+settings = Settings()
+
