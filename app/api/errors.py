@@ -19,7 +19,23 @@ generic message and the traceback appears in the logs.
 """
 
 from fastapi import FastAPI
+from app.services.errors import SearchNotFoundError
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+import logging
 
+logger = logging.getLogger("fastapi_app")
 
 def register_error_handlers(app: FastAPI) -> None:
-    raise NotImplementedError("Exercise 4: see the low-level design")
+    app.add_exception_handler(SearchNotFoundError, search_not_found_exception_handler)
+    app.add_exception_handler(Exception, generic_handler)
+
+def search_not_found_exception_handler(request: Request, exc: SearchNotFoundError): 
+    return JSONResponse(status_code=404, content={"detail" : "Search not found. Start a new search."})
+
+def generic_handler(request: Request, exec: Exception): 
+    logger.exception("Unhandled error", exc_info=exec)
+    return JSONResponse(status_code=500, content={"detail": "Something went wrong. try again"})
+
+
+

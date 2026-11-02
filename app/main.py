@@ -17,6 +17,7 @@ from app.config import settings
 from app.services.location_resolver import LocationResolver
 from app.services.result_assembler import ResultAssembler
 from app.services.search_service import SearchService
+from app.api.errors import register_error_handlers
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
@@ -75,3 +76,4 @@ app.include_router(router)
 # TODO Exercise 4: call register_error_handlers(app) here, once it is implemented
 # Mounted last so the API routes match first
 app.mount("/", StaticFiles(directory="static", html=True))
+register_error_handlers(app)
