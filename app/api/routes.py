@@ -8,7 +8,7 @@ calls need. The service is injected through `SearchServiceDep` from deps.py.
         -> SearchResponse, calls service.start(query, coords)
     POST /searches/{search_id}/refinements  path: search_id (UUID), body: RefinementRequest
         -> SearchResponse, calls service.refine(search_id, message, coords)
-    GET  /healthz
+    GET  /health
         -> {"status": "ok"}, calls nothing: no database or external calls
 
 Set response_model=SearchResponse on both search endpoints, so the output is
@@ -18,7 +18,7 @@ not 201, because there is no GET /searches/{id} for a Location header to point t
 Register each function on `router` with a decorator, and add the `service`
 parameter typed with SearchServiceDep.
 
-Done when: GET /healthz returns 200 and both search endpoints reach SearchService.
+Done when: GET /health returns 200 and both search endpoints reach SearchService.
 """
 
 from uuid import UUID
@@ -40,6 +40,6 @@ def create_search(body: SearchRequest, search_service: SearchServiceDep) -> Sear
 def refine_search(search_id: UUID, body: RefinementRequest, search_service: SearchServiceDep) -> SearchResponse:
     return search_service.refine(search_id, body.message, body.coords)
 
-@router.get("/healthz")
-def healthz() -> dict:
+@router.get("/health")
+def health() -> dict:
     return {"status" : "ok"}
