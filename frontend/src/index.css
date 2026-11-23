@@ -1,0 +1,14 @@
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+
+/* Brand tokens from the design mockup. Each --color-* becomes utilities like bg-brand or text-brand-dark. */
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+
+  --color-brand: #c2410c;
+  --color-brand-dark: #923109;
+  --color-brand-tint: #fbf2ee;
+  --color-brand-line: #f0d0c2;
+
+  --color-page: #fffbf7;
+}
