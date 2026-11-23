@@ -133,6 +133,7 @@ search_google_places = StructuredTool.from_function(
 )
 
 BROWSE_MAX_CHARS = 800
+BROWSE_GOOD_ENOUGH_CHARS = 600
 BROWSE_TIMEOUT_SECONDS = 8
 # Common paths that typically hold a menu, food, or hours page
 _MENU_PATH_CANDIDATES = ("/menu", "/food", "/our-menu", "/dinner", "/lunch", "/brunch", "/hours")
@@ -193,7 +194,8 @@ def _browse_website(website_url: str) -> str:
             best = content
             best_source = path
             logger.info("browse_website: %s → %d lines (better than %s)", path, len(content), previous)
-        if best and len(best) >= BROWSE_MAX_CHARS:
+        # Early exit once the best candidate holds enough text to be useful
+        if best and sum(len(line) for line in best) >= BROWSE_GOOD_ENOUGH_CHARS:
             break
 
     if best:
