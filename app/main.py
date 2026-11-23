@@ -73,7 +73,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Restaurant Finder", lifespan=lifespan)
 app.include_router(router)
-# TODO Exercise 4: call register_error_handlers(app) here, once it is implemented
-# Mounted last so the API routes match first
-app.mount("/", StaticFiles(directory="static", html=True))
+# Mounted last so the API routes match first. static/ is the frontend build (npm --prefix frontend run build);
+# check_dir=False lets the API start without it, in which case / returns 404
+app.mount("/", StaticFiles(directory="static", html=True, check_dir=False))
 register_error_handlers(app)

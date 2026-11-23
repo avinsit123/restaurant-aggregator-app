@@ -16,6 +16,11 @@ export default defineConfig({
       '/health': API_TARGET,
     },
   },
+  // FastAPI serves this folder at /, in local runs and in the Docker image
+  build: {
+    outDir: '../static',
+    emptyOutDir: true,
+  },
   test: {
     // A simulated browser DOM, so components can render inside Node
     environment: 'jsdom',
