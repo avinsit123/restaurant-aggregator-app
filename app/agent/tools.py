@@ -1,5 +1,6 @@
 import hashlib
 import inspect
+import logging
 import re
 from datetime import datetime, timezone
 from typing import Literal
@@ -7,6 +8,8 @@ from typing import Literal
 import requests
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
 
 from app.agent.formatting import format_price_range, today_hours
 from app.agent.geocoding import GoogleApiError, SearchArea, distance_miles, geocoder, request_google, search_area
@@ -161,36 +164,44 @@ def _browse_website(website_url: str) -> str:
     Args:
         website_url: Full URL from a search result's website field (e.g. "https://menyamuso.us").
     """
-    # Try the homepage — both for content and to discover menu links
+    logger.info("browse_website: fetching %s", website_url)
     homepage_html = _fetch_raw(website_url)
     if homepage_html is None:
+        logger.info("browse_website: %s unreachable", website_url)
         return "Could not reach this website. Answer with the search results you have."
 
     homepage_content = _extract_menu_lines(homepage_html)
+    homepage_lines = len(homepage_content) if homepage_content else 0
     discovered = _discover_menu_paths(homepage_html, website_url)
+    logger.info("browse_website: %s → homepage %d lines, found %d menu path(s)", website_url, homepage_lines, len(discovered))
 
-    # Build the list of paths to try beyond the homepage
     to_try: list[str] = [p for p in discovered if p != website_url]
     for stem in _MENU_PATH_CANDIDATES:
         candidate = website_url.rstrip("/") + stem
         if candidate not in to_try:
             to_try.append(candidate)
 
-    # Try discovered/common paths; prefer one that gives more content than the homepage
     best = homepage_content
+    best_source = website_url
     for path in to_try[:8]:
         html = _fetch_raw(path)
         if html is None:
             continue
         content = _extract_menu_lines(html)
         if content and (best is None or len(content) > len(best)):
+            previous = best_source
             best = content
+            best_source = path
+            logger.info("browse_website: %s → %d lines (better than %s)", path, len(content), previous)
         if best and len(best) >= BROWSE_MAX_CHARS:
-            break  # good enough, stop fetching
+            break
 
     if best:
-        return _format_content(best)
+        result = _format_content(best)
+        logger.info("browse_website: returning %d chars from %s", len(result), best_source)
+        return result
 
+    logger.info("browse_website: no menu content found for %s", website_url)
     return "No menu or food information found on this website."
 
 
@@ -203,12 +214,16 @@ def _fetch_raw(url: str) -> str | None:
         })
         response.raise_for_status()
     except requests.Timeout:
+        logger.info("browse_website: %s timed out after %ds", url, BROWSE_TIMEOUT_SECONDS)
         return None
     except requests.RequestException:
+        logger.info("browse_website: %s request failed", url)
         return None
     text = response.text
     if len(text) < 200:
+        logger.info("browse_website: %s returned only %d bytes (too short)", url, len(text))
         return None
+    logger.info("browse_website: %s → %d bytes", url, len(text))
     return text
 
 
