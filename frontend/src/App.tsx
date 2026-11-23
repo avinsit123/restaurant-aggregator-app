@@ -1,69 +1,77 @@
-import { useState } from 'react'
-import { startSearch } from './api/client'
+import { useReducer, useRef } from 'react'
+import { ApiError, refineSearch, startSearch } from './api/client'
 import type { SearchResponse } from './api/types'
-import { Attribution } from './components/Attribution'
+import { ErrorState } from './components/ErrorState'
+import { Header } from './components/Header'
 import { HomeScreen } from './components/HomeScreen'
-import { ResultCard } from './components/ResultCard'
-import { ResultsHeader } from './components/ResultsHeader'
-
-// Temporary until step 5's state machine: one search, shown as raw JSON
-type RequestState =
-  | { kind: 'idle' }
-  | { kind: 'loading'; query: string }
-  | { kind: 'done'; response: SearchResponse }
-  | { kind: 'failed'; message: string }
+import { LoadingState } from './components/LoadingState'
+import { NeedsLocationScreen } from './components/NeedsLocationScreen'
+import { ResultsScreen } from './components/ResultsScreen'
+import { initialState, searchReducer, type Screen, type SentRequest } from './state/searchReducer'
 
 function App() {
-  const [request, setRequest] = useState<RequestState>({ kind: 'idle' })
+  const [state, dispatch] = useReducer(searchReducer, initialState)
+  // Counts requests, so an answer that arrives after "New search" or a newer request is ignored
+  const latestRequest = useRef(0)
 
-  async function handleSearch(query: string) {
-    setRequest({ kind: 'loading', query })
+  async function send(request: SentRequest) {
+    const requestNumber = ++latestRequest.current
+    dispatch({ type: 'requestStarted', request })
     try {
-      const response = await startSearch(query)
-      setRequest({ kind: 'done', response })
+      const response = await callApi(request, state.searchId)
+      if (requestNumber === latestRequest.current) {
+        dispatch({ type: 'requestSucceeded', response })
+      }
     } catch (error) {
-      setRequest({ kind: 'failed', message: error instanceof Error ? error.message : String(error) })
+      if (requestNumber === latestRequest.current) {
+        dispatch({ type: 'requestFailed', status: error instanceof ApiError ? error.status : 0 })
+      }
+    }
+  }
+
+  function newSearch() {
+    latestRequest.current++
+    dispatch({ type: 'newSearch' })
+  }
+
+  function retry() {
+    if (state.lastRequest) {
+      send(state.lastRequest)
     }
   }
 
   return (
     <div className="min-h-screen bg-page text-zinc-900">
-      <HomeScreen onSearch={handleSearch} disabled={request.kind === 'loading'} />
-      <section className="mx-auto max-w-[880px] px-4 pb-16">
-        {request.kind === 'loading' && (
-          <p role="status" className="text-center text-sm text-stone-600">
-            Searching for “{request.query}”… usually 10–25 seconds.
-          </p>
-        )}
-        {request.kind === 'failed' && (
-          <p role="alert" className="text-center text-sm font-semibold text-red-700">
-            {request.message}
-          </p>
-        )}
-        {request.kind === 'done' && <SearchResults response={request.response} />}
-      </section>
+      {state.screen.kind !== 'home' && <Header onNewSearch={newSearch} />}
+      {renderScreen(state.screen)}
     </div>
   )
+
+  function renderScreen(screen: Screen) {
+    switch (screen.kind) {
+      case 'home':
+        return <HomeScreen onSearch={(query) => send({ type: 'search', query })} />
+      case 'loading':
+        return <LoadingState label={screen.label} />
+      case 'results':
+        return <ResultsScreen response={screen.response} refinedWith={screen.refinedWith} />
+      case 'needs_location':
+        return <NeedsLocationScreen query={screen.query} onNewSearch={newSearch} />
+      case 'error':
+        return <ErrorState message={screen.message} expired={screen.expired} onRetry={retry} onNewSearch={newSearch} />
+    }
+  }
 }
 
-// Temporary until step 5 gives results their own screen
-function SearchResults({ response }: { response: SearchResponse }) {
-  return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-5">
-      <ResultsHeader interpretedQuery={response.interpreted_query} assumptions={response.assumptions} />
-      {response.status === 'needs_location' && (
-        <p className="text-sm text-stone-600">This search needs a place; the “Where should I look?” screen comes in step 6.</p>
-      )}
-      <ol className="flex flex-col gap-3.5">
-        {response.results.map((item, index) => (
-          <li key={item.restaurant.id}>
-            <ResultCard item={item} rank={index + 1} />
-          </li>
-        ))}
-      </ol>
-      {response.results.length > 0 && <Attribution />}
-    </div>
-  )
+function callApi(request: SentRequest, searchId: string | null): Promise<SearchResponse> {
+  if (request.type === 'search') {
+    return startSearch(request.query)
+  }
+  if (!searchId) {
+    // Refining needs a search to refine; treat it like an expired search
+    return Promise.reject(new ApiError(404, 'No search to refine'))
+  }
+  return refineSearch(searchId, request.message)
 }
 
 export default App

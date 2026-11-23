@@ -1,0 +1,80 @@
+import type { SearchResponse } from '../api/types'
+
+// Every screen the app can show; each variant carries only the data that screen needs
+export type Screen =
+  | { kind: 'home' }
+  | { kind: 'loading'; label: string }
+  | { kind: 'results'; response: SearchResponse; refinedWith: string | null }
+  | { kind: 'needs_location'; response: SearchResponse; query: string }
+  | { kind: 'error'; message: string; expired: boolean }
+
+// What was last sent to the API, so "Try again" can send it again
+export type SentRequest = { type: 'search'; query: string } | { type: 'refine'; message: string }
+
+export type SearchState = {
+  screen: Screen
+  searchId: string | null
+  lastRequest: SentRequest | null
+}
+
+export type SearchAction =
+  | { type: 'requestStarted'; request: SentRequest }
+  | { type: 'requestSucceeded'; response: SearchResponse }
+  | { type: 'requestFailed'; status: number }
+  | { type: 'newSearch' }
+
+export const GENERIC_ERROR = 'Something went wrong. Please try again.'
+export const EXPIRED_ERROR = 'This search has expired. Start a new search.'
+
+export const initialState: SearchState = {
+  screen: { kind: 'home' },
+  searchId: null,
+  lastRequest: null,
+}
+
+export function searchReducer(state: SearchState, action: SearchAction): SearchState {
+  switch (action.type) {
+    case 'requestStarted':
+      return {
+        ...state,
+        screen: { kind: 'loading', label: requestText(action.request) },
+        // A new search starts a new thread on the server; a refinement continues the current one
+        searchId: action.request.type === 'search' ? null : state.searchId,
+        lastRequest: action.request,
+      }
+
+    case 'requestSucceeded': {
+      const { response } = action
+      const text = state.lastRequest ? requestText(state.lastRequest) : ''
+      const screen: Screen =
+        response.status === 'needs_location'
+          ? { kind: 'needs_location', response, query: text }
+          : { kind: 'results', response, refinedWith: state.lastRequest?.type === 'refine' ? text : null }
+      return { ...state, screen, searchId: response.search_id }
+    }
+
+    case 'requestFailed': {
+      // 404 only comes from refining a search whose thread is gone; retrying can't fix that
+      const expired = action.status === 404
+      return {
+        ...state,
+        screen: { kind: 'error', message: expired ? EXPIRED_ERROR : GENERIC_ERROR, expired },
+      }
+    }
+
+    case 'newSearch':
+      return initialState
+
+    default:
+      return assertNever(action)
+  }
+}
+
+function requestText(request: SentRequest): string {
+  return request.type === 'search' ? request.query : request.message
+}
+
+// Compile-time check that every action type has a case: adding one without handling it fails the build
+function assertNever(value: never): never {
+  throw new Error(`Unhandled action: ${JSON.stringify(value)}`)
+}
