@@ -1,8 +1,15 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterAll, afterEach, beforeAll } from 'vitest'
+import { server } from './server'
 
-// Unmount whatever a test rendered, so the next test starts from an empty page
+// A request no test expected fails the test instead of silently hitting the network
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+
+// Unmount whatever a test rendered and drop its fake responses, so the next test starts clean
 afterEach(() => {
   cleanup()
+  server.resetHandlers()
 })
+
+afterAll(() => server.close())

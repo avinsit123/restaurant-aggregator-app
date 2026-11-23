@@ -3,7 +3,7 @@ import type { SearchResponse } from '../api/types'
 // Every screen the app can show; each variant carries only the data that screen needs
 export type Screen =
   | { kind: 'home' }
-  | { kind: 'loading'; label: string }
+  | { kind: 'loading'; label: string; phase: 'locating' | 'searching' }
   | { kind: 'results'; response: SearchResponse; refinedWith: string | null }
   | { kind: 'needs_location'; response: SearchResponse; query: string }
   | { kind: 'error'; message: string; expired: boolean }
@@ -18,6 +18,7 @@ export type SearchState = {
 }
 
 export type SearchAction =
+  | { type: 'locating'; query: string }
   | { type: 'requestStarted'; request: SentRequest }
   | { type: 'requestSucceeded'; response: SearchResponse }
   | { type: 'requestFailed'; status: number }
@@ -34,10 +35,14 @@ export const initialState: SearchState = {
 
 export function searchReducer(state: SearchState, action: SearchAction): SearchState {
   switch (action.type) {
+    // The first search waits for the browser's permission prompt before it is sent
+    case 'locating':
+      return { ...state, screen: { kind: 'loading', label: action.query, phase: 'locating' } }
+
     case 'requestStarted':
       return {
         ...state,
-        screen: { kind: 'loading', label: requestText(action.request) },
+        screen: { kind: 'loading', label: requestText(action.request), phase: 'searching' },
         // A new search starts a new thread on the server; a refinement continues the current one
         searchId: action.request.type === 'search' ? null : state.searchId,
         lastRequest: action.request,

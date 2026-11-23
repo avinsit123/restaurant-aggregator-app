@@ -30,8 +30,13 @@ describe('searchReducer', () => {
   it('shows loading with the query while a search runs', () => {
     const state = run(searchRamen)
 
-    expect(state.screen).toEqual({ kind: 'loading', label: 'ramen in Capitol Hill' })
+    expect(state.screen).toEqual({ kind: 'loading', label: 'ramen in Capitol Hill', phase: 'searching' })
     expect(state.lastRequest).toEqual({ type: 'search', query: 'ramen in Capitol Hill' })
+  })
+
+  it('shows a locating phase while the browser asks for permission', () => {
+    const state = run({ type: 'locating', query: 'tacos near me' })
+    expect(state.screen).toEqual({ kind: 'loading', label: 'tacos near me', phase: 'locating' })
   })
 
   it('shows results and keeps the search id for refinements', () => {
