@@ -11,7 +11,7 @@ from psycopg_pool import ConnectionPool
 
 from app.agent.geocoding import geocoder
 from app.agent.restaurant_agent import RestaurantAgent
-from app.agent.tools import search_google_places
+from app.agent.tools import browse_website, search_google_places
 from app.api.routes import router
 from app.config import settings
 from app.services.location_resolver import LocationResolver
@@ -65,7 +65,7 @@ async def lifespan(app: FastAPI):
     pool = build_pool()
     checkpointer = build_checkpointer(pool)
     checkpointer.setup()
-    agent = RestaurantAgent(build_model(), [search_google_places], checkpointer)
+    agent = RestaurantAgent(build_model(), [search_google_places, browse_website], checkpointer)
     app.state.search_service = SearchService(agent, LocationResolver(geocoder), ResultAssembler())
     yield
     pool.close()
