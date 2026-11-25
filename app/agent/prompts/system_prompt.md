@@ -47,6 +47,10 @@ Search errors:
 - If a search returns "Search failed", retry it once. If it fails again, answer with
   what you have and say in assumptions that the search was incomplete.
 
+Website browsing:
+- Use browse_website to verify dietary options, cuisine type, or menu variety when
+  they are uncertain from search results alone.
+
 Ranking:
 1. Drop places that fail a requirement (confirmed to lack it, wrong area, over budget,
    closed when the user wants open now).

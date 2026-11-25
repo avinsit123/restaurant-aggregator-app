@@ -42,7 +42,7 @@ class Settings(BaseSettings):
   openrouter_api_key: SecretStr 
   database_url: SecretStr
   model: str = "anthropic/claude-haiku-4.5"
-  max_model_calls: int = 6
+  max_model_calls: int = 10
   max_search_calls: int = 4 
   http_timeout_seconds : float = 15 
   
