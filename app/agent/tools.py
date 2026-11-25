@@ -173,8 +173,16 @@ def _browse_website(website_url: str) -> str:
 
     homepage_content = _extract_menu_lines(homepage_html)
     homepage_lines = len(homepage_content) if homepage_content else 0
+    homepage_chars = sum(len(line) for line in homepage_content) if homepage_content else 0
     discovered = _discover_menu_paths(homepage_html, website_url)
-    logger.info("browse_website: %s → homepage %d lines, found %d menu path(s)", website_url, homepage_lines, len(discovered))
+    logger.info("browse_website: %s → homepage %d lines (%d chars), found %d menu path(s)",
+                website_url, homepage_lines, homepage_chars, len(discovered))
+
+    # If the homepage already has enough content, return it without fetching sub-pages
+    if homepage_chars >= BROWSE_GOOD_ENOUGH_CHARS:
+        result = _format_content(homepage_content)
+        logger.info("browse_website: homepage has enough content (%d chars), skipping sub-pages", len(result))
+        return result
 
     to_try: list[str] = [p for p in discovered if p != website_url]
     for stem in _MENU_PATH_CANDIDATES:
