@@ -6,3 +6,5 @@ __pycache__/
 .neon
 .ruff_cache/
 static/
+transcripts/
+.claude/
