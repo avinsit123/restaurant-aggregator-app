@@ -70,6 +70,4 @@ class FinalAnswer(BaseModel):
     assumptions: list[str] = Field(
         description="Choices you made that the user did not state, e.g. 'any price'"
     )
-    picks: list[RankedPick] = Field(
-        max_length=5, description="Best first. Empty if nothing fits"
-    )
+    picks: list[RankedPick] = Field(description="At most 5, best first. Empty if nothing fits")

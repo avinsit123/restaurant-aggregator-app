@@ -7,9 +7,10 @@ Fields (type, default, environment variable):
     openrouter_api_key     SecretStr  required                      OPENROUTER_API_KEY
     google_places_api_key  SecretStr  required                      GOOGLE_PLACES_API_KEY
     database_url           SecretStr  required                      DATABASE_URL
-    model                  str        anthropic/claude-haiku-4.5    MODEL
-    max_model_calls        int        6                             MAX_MODEL_CALLS
+    model                  str        anthropic/claude-sonnet-5.5   MODEL
+    max_model_calls        int        20                            MAX_MODEL_CALLS
     max_search_calls       int        4                             MAX_SEARCH_CALLS
+    max_browse_calls       int        5                             MAX_BROWSE_CALLS
     http_timeout_seconds   float      15                            HTTP_TIMEOUT_SECONDS
 
 Rules:
@@ -41,9 +42,10 @@ class Settings(BaseSettings):
   google_places_api_key: SecretStr 
   openrouter_api_key: SecretStr 
   database_url: SecretStr
-  model: str = "anthropic/claude-haiku-4.5"
-  max_model_calls: int = 10
+  model: str = "anthropic/claude-sonnet-5.5"
+  max_model_calls: int = 20
   max_search_calls: int = 4 
+  max_browse_calls: int = 5
   http_timeout_seconds : float = 15 
   
 
