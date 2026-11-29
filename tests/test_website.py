@@ -3,6 +3,7 @@ import pytest
 from app.agent import website
 from app.agent.website import (
     MAX_CONTENT_CHARS,
+    MAX_DOWNLOAD_BYTES,
     MAX_LINKS,
     WebsiteError,
     assert_public_url,
@@ -10,6 +11,7 @@ from app.agent.website import (
     build_page,
     extract_links,
     format_page,
+    read_body,
     truncate,
 )
 
@@ -85,3 +87,63 @@ def test_redirect_to_a_private_address_is_blocked(monkeypatch):
     monkeypatch.setattr(website, "request_page", lambda url: Redirect())
     result = browse("https://example.com/")
     assert "Could not read" in result and "not a public website" in result
+
+
+@pytest.mark.parametrize("url", [
+    "http://[",
+    "http://example.com:99999/",
+    "http://" + "a" * 70 + ".com/",
+    "http://a..com/",
+])
+def test_malformed_urls_are_rejected_not_raised(url):
+    with pytest.raises(WebsiteError):
+        assert_public_url(url)
+    assert "Could not read" in browse(url)
+
+
+def test_malformed_href_is_skipped_and_other_links_survive():
+    html = b'<html><body><a href="http://[">bad</a><a href="/menu">Menu</a></body></html>'
+    assert [link.url for link in extract_links(html, PAGE_URL)] == ["https://www.example-ramen.com/menu"]
+
+
+def test_malformed_redirect_location_is_a_clean_failure(monkeypatch):
+    class Redirect:
+        is_redirect = True
+        headers = {"Location": "http://["}
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(website, "assert_public_url", lambda url: None)
+    monkeypatch.setattr(website, "request_page", lambda url: Redirect())
+    assert "invalid address" in browse("https://example.com/")
+
+
+class FakeResponse:
+    status_code = 200
+    headers = {"Content-Type": "text/html"}
+
+    def __init__(self, total_bytes: int):
+        self.total_bytes = total_bytes
+
+    def iter_content(self, chunk_size):
+        sent = 0
+        while sent < self.total_bytes:
+            size = min(chunk_size, self.total_bytes - sent)
+            sent += size
+            yield b"x" * size
+
+
+def test_download_over_the_cap_is_cut_and_flagged():
+    body, capped = read_body(FakeResponse(MAX_DOWNLOAD_BYTES + 1))
+    assert capped and len(body) == MAX_DOWNLOAD_BYTES
+
+
+def test_download_at_or_under_the_cap_is_not_flagged():
+    body, capped = read_body(FakeResponse(MAX_DOWNLOAD_BYTES))
+    assert not capped and len(body) == MAX_DOWNLOAD_BYTES
+
+
+def test_capped_download_is_noted_for_the_model():
+    assert "only its start was read" in format_page(build_page(HTML, PAGE_URL, download_capped=True))
+    assert "only its start was read" not in format_page(build_page(HTML, PAGE_URL))
