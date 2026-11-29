@@ -47,9 +47,10 @@ transcripts/<thread_id>/
 | `OPENROUTER_API_KEY` | Yes | Model calls via OpenRouter |
 | `GOOGLE_PLACES_API_KEY` | Yes | Places Text Search and Geocoding |
 | `DATABASE_URL` | Yes | Neon Postgres (checkpointer) |
-| `MODEL` | No | Defaults to `anthropic/claude-haiku-4.5` |
-| `MAX_MODEL_CALLS` | No | Defaults to 10 |
+| `MODEL` | No | Defaults to `anthropic/claude-sonnet-5.5` |
+| `MAX_MODEL_CALLS` | No | Defaults to 20 |
 | `MAX_SEARCH_CALLS` | No | Defaults to 4 |
+| `MAX_BROWSE_CALLS` | No | Defaults to 5 |
 | `HTTP_TIMEOUT_SECONDS` | No | Defaults to 15 |
 
 Set these in `.env.local` (read automatically by pydantic-settings).

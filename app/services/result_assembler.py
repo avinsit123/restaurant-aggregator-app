@@ -31,6 +31,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Providers' native structured output ignores array length limits, so the cap is applied here
+MAX_RESULTS = 5
+
 
 class ResultAssembler:
     def assemble(self, search_id: UUID, result: AgentResult, user_coords: Coords | None) -> SearchResponse:
@@ -38,7 +41,7 @@ class ResultAssembler:
         results: list[ResultItem] = []
 
         if answer.status != "needs_location":
-            for pick in answer.picks:
+            for pick in answer.picks[:MAX_RESULTS]:
                 restaurant = result.candidates.get(pick.candidate_id)
                 if restaurant is None:
                     logger.warning("Search %s: model picked unknown id %s; skipping", search_id, pick.candidate_id)

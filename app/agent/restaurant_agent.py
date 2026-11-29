@@ -5,7 +5,7 @@ from uuid import UUID
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
-from langchain.agents.structured_output import ToolStrategy
+from langchain.agents.structured_output import ProviderStrategy
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.tools import BaseTool
@@ -36,10 +36,11 @@ class RestaurantAgent:
             model=model,
             tools=tools,
             system_prompt=SYSTEM_PROMPT,
-            response_format=ToolStrategy(FinalAnswer),
+            response_format=ProviderStrategy(FinalAnswer),
             middleware=[
                 ModelCallLimitMiddleware(run_limit=settings.max_model_calls),
                 ToolCallLimitMiddleware(tool_name="search_google_places", run_limit=settings.max_search_calls),
+                ToolCallLimitMiddleware(tool_name="browse_website", run_limit=settings.max_browse_calls),
             ],
             checkpointer=checkpointer,
         )
