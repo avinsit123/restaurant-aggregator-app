@@ -17,6 +17,7 @@ from app.config import settings
 from app.services.location_resolver import LocationResolver
 from app.services.result_assembler import ResultAssembler
 from app.services.search_service import SearchService
+from app.tracing import setup_tracing
 from app.api.errors import register_error_handlers
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -62,6 +63,8 @@ def build_checkpointer(pool: ConnectionPool) -> PostgresSaver:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    arize_api_key = settings.arize_api_key.get_secret_value() if settings.arize_api_key else None
+    setup_tracing(settings.arize_space_id, arize_api_key)
     pool = build_pool()
     checkpointer = build_checkpointer(pool)
     checkpointer.setup()

@@ -46,7 +46,9 @@ class Settings(BaseSettings):
   max_model_calls: int = 20
   max_search_calls: int = 4 
   max_browse_calls: int = 5
-  http_timeout_seconds : float = 15 
+  http_timeout_seconds : float = 15
+  arize_space_id: str | None = None
+  arize_api_key: SecretStr | None = None
   
 
 
