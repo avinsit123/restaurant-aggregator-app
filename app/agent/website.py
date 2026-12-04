@@ -7,6 +7,7 @@ can only reach the public internet.
 
 import ipaddress
 import logging
+import re
 import socket
 from dataclasses import dataclass
 from urllib.parse import urldefrag, urljoin, urlparse
@@ -21,13 +22,23 @@ logger = logging.getLogger(__name__)
 FETCH_TIMEOUT_SECONDS = 8
 MAX_REDIRECTS = 3
 MAX_DOWNLOAD_BYTES = 2_000_000
-MAX_CONTENT_CHARS = 5000
+MAX_CONTENT_CHARS = 12000
+# A cut backs off to a line break only within this tail fraction, so one long line can't eat the budget
+TRUNCATE_LINE_BACKOFF_FRACTION = 0.2
 MAX_LINKS = 15
 MAX_LINK_TEXT_CHARS = 60
 USER_AGENT = "RestaurantFinder/1.0 (restaurant search agent)"
 UNREADABLE_EXTENSIONS = (".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp")
 # Most useful first: links matching an earlier word are listed first, so a capped list keeps the useful ones
 LINK_PRIORITY_WORDS = ("menu", "food", "dinner", "lunch", "brunch", "drink", "hours", "about", "order")
+NON_VISIBLE_TAGS = ("head", "script", "style", "noscript", "template", "svg", "iframe")
+BLOCK_TAGS = {
+    "p", "div", "section", "article", "main", "aside", "header", "footer", "nav", "li", "ul", "ol",
+    "h1", "h2", "h3", "h4", "h5", "h6", "tr", "td", "th", "dt", "dd", "table", "blockquote", "br",
+    "figcaption", "form", "label", "button",
+}
+HIDDEN_STYLE_PATTERN = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.IGNORECASE)
+MORE_TEXT_HEADING = "### More text on the page (menus, lists, navigation)"
 
 
 class WebsiteError(Exception):
@@ -162,23 +173,74 @@ def build_page(html: bytes, url: str, download_capped: bool = False) -> Page:
 
 
 def extract_content(html: bytes, url: str) -> str:
+    """Main content as markdown first, then any visible text the main-content extractor dropped.
+
+    Restaurant pages are not articles: the extractor treats menus, dish lists and review quotes
+    as boilerplate, which is often exactly the evidence the model needs.
+    """
     # favor_recall keeps borderline blocks: hours and addresses often sit where article
     # extractors assume boilerplate
-    text = trafilatura.extract(
+    main = (trafilatura.extract(
         html, url=url, output_format="markdown", include_tables=True, include_comments=False, favor_recall=True,
-    )
-    if text:
-        return text.strip()
-    # Nothing recognisable as main content: fall back to all visible text
-    return (trafilatura.html2txt(html) or "").strip()
+    ) or "").strip()
+    extra = lines_missing_from(main, visible_lines(html))
+    if not extra:
+        return main
+    if not main:
+        return "\n".join(extra)
+    return f"{main}\n\n{MORE_TEXT_HEADING}\n" + "\n".join(extra)
+
+
+def visible_lines(html: bytes) -> list[str]:
+    """Text a visitor could see, one line per block element, without scripts or hidden elements."""
+    try:
+        tree = lxml_html.fromstring(html)
+    except (ValueError, etree.ParserError):
+        return []
+    # Collect first: removing elements while iterating the tree skips their siblings
+    for element in [el for el in tree.iter() if is_non_visible(el)]:
+        element.drop_tree()
+    for element in tree.iter():
+        if element.tag in BLOCK_TAGS:
+            element.tail = "\n" + (element.tail or "")
+    lines = (" ".join(line.split()) for line in tree.text_content().splitlines())
+    return [line for line in lines if line]
+
+
+def is_non_visible(element) -> bool:
+    if not isinstance(element.tag, str):  # comments and processing instructions
+        return True
+    if element.tag in NON_VISIBLE_TAGS:
+        return True
+    if element.get("hidden") is not None or element.get("aria-hidden") == "true":
+        return True
+    return bool(HIDDEN_STYLE_PATTERN.search(element.get("style", "")))
+
+
+def lines_missing_from(main: str, lines: list[str]) -> list[str]:
+    """Lines not already in the main content, each kept once (nav and footers repeat)."""
+    main_words = normalize(main)
+    missing, seen = [], set()
+    for line in lines:
+        key = normalize(line)
+        if key and key not in seen and key not in main_words:
+            seen.add(key)
+            missing.append(line)
+    return missing
+
+
+def normalize(text: str) -> str:
+    # Markdown markers would stop a plain line from matching its formatted copy in the main content
+    return " ".join(re.sub(r"[*_#|>`]", " ", text).split()).lower()
 
 
 def truncate(content: str) -> tuple[str, bool]:
     if len(content) <= MAX_CONTENT_CHARS:
         return content, False
     cut = content[:MAX_CONTENT_CHARS]
-    if "\n" in cut:
-        cut = cut.rsplit("\n", 1)[0]
+    line_break = cut.rfind("\n")
+    if line_break >= MAX_CONTENT_CHARS * (1 - TRUNCATE_LINE_BACKOFF_FRACTION):
+        cut = cut[:line_break]
     return cut, True
 
 

@@ -62,11 +62,44 @@ def test_link_list_is_capped():
     assert len(extract_links(f"<html><body>{anchors}</body></html>".encode(), PAGE_URL)) == MAX_LINKS
 
 
+def test_visible_text_the_extractor_drops_is_kept_once_and_hidden_text_is_not():
+    menu_items = "".join(f"<li>Dish {i}: hand-pulled biang biang noodles, $14</li>" for i in range(3))
+    html = f"""
+    <html><body>
+      <nav><a href="/menu">Menu</a></nav>
+      <article><h1>Our Story</h1><p>{"We have cooked Xi'an food in New York for twenty years. " * 8}</p></article>
+      <ul class="menu">{menu_items}</ul>
+      <div class="press">"A hearty bowl of spicy beef with hand-pulled noodles."</div>
+      <div style="display: none">gluten free pizza seattle</div>
+      <p hidden>celiac safe</p><span aria-hidden="true">halal certified</span>
+      <footer>Order online</footer><footer>Order online</footer>
+    </body></html>
+    """.encode()
+    content = build_page(html, PAGE_URL).content
+    assert "Xi'an food in New York" in content
+    assert "Dish 2: hand-pulled biang biang noodles, $14" in content
+    assert "spicy beef with hand-pulled noodles" in content
+    assert content.count("Order online") == 1
+    assert "gluten free" not in content and "celiac" not in content and "halal" not in content
+
+
+def test_short_page_keeps_every_visible_line():
+    html = b"<html><body><div><span>Gluten-free crust available</span></div><div>Open 11-9</div></body></html>"
+    content = build_page(html, PAGE_URL).content
+    assert "Gluten-free crust available" in content and "Open 11-9" in content
+
+
 def test_truncate_cuts_on_a_line_boundary():
-    content = "\n".join(["line of menu text"] * 500)
+    content = "\n".join(["line of menu text"] * 2000)
     cut, truncated = truncate(content)
     assert truncated and len(cut) <= MAX_CONTENT_CHARS and not cut.endswith("lin")
     assert truncate("short") == ("short", False)
+
+
+def test_truncate_keeps_the_budget_when_the_last_line_break_is_far_back():
+    content = "Header\n" + "x" * (MAX_CONTENT_CHARS * 2)
+    cut, truncated = truncate(content)
+    assert truncated and len(cut) == MAX_CONTENT_CHARS
 
 
 def test_format_marks_unreadable_pdf_links_and_empty_pages():
