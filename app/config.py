@@ -10,7 +10,7 @@ Fields (type, default, environment variable):
     model                  str        anthropic/claude-sonnet-5.5   MODEL
     max_model_calls        int        20                            MAX_MODEL_CALLS
     max_search_calls       int        4                             MAX_SEARCH_CALLS
-    max_browse_calls       int        5                             MAX_BROWSE_CALLS
+    max_browse_calls       int        15                            MAX_BROWSE_CALLS
     http_timeout_seconds   float      15                            HTTP_TIMEOUT_SECONDS
 
 Rules:
@@ -45,7 +45,7 @@ class Settings(BaseSettings):
   model: str = "anthropic/claude-sonnet-5.5"
   max_model_calls: int = 20
   max_search_calls: int = 4 
-  max_browse_calls: int = 5
+  max_browse_calls: int = 15
   http_timeout_seconds : float = 15
   arize_space_id: str | None = None
   arize_api_key: SecretStr | None = None

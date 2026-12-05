@@ -50,7 +50,7 @@ transcripts/<thread_id>/
 | `MODEL` | No | Defaults to `anthropic/claude-sonnet-5.5` |
 | `MAX_MODEL_CALLS` | No | Defaults to 20 |
 | `MAX_SEARCH_CALLS` | No | Defaults to 4 |
-| `MAX_BROWSE_CALLS` | No | Defaults to 5 |
+| `MAX_BROWSE_CALLS` | No | Defaults to 15 |
 | `HTTP_TIMEOUT_SECONDS` | No | Defaults to 15 |
 
 Set these in `.env.local` (read automatically by pydantic-settings).

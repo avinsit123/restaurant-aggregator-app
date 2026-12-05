@@ -2,17 +2,17 @@ import pytest
 
 from app.agent import website
 from app.agent.website import (
-    MAX_CONTENT_CHARS,
     MAX_DOWNLOAD_BYTES,
     MAX_LINKS,
+    PAGE_SIZE_CHARS,
     WebsiteError,
     assert_public_url,
     browse,
-    build_page,
+    build_document,
     extract_links,
     format_page,
     read_body,
-    truncate,
+    split_into_pages,
 )
 
 PAGE_URL = "https://www.example-ramen.com/"
@@ -41,11 +41,83 @@ def test_non_public_urls_are_rejected(url):
         assert_public_url(url)
 
 
-def test_content_drops_scripts_and_styles_but_keeps_page_text():
-    page = build_page(HTML, PAGE_URL)
-    assert "vegan shoyu ramen" in page.content
-    assert "var a=1" not in page.content
-    assert "color:red" not in page.content
+def test_code_and_styling_are_removed_but_text_and_markup_are_kept():
+    page_one = build_document(HTML, PAGE_URL).pages[0]
+    assert "vegan shoyu ramen" in page_one and "<p>" in page_one
+    assert "var a=1" not in page_one and "color:red" not in page_one
+    assert 'href="/menu"' in page_one
+
+
+def test_layout_attributes_are_dropped_and_meaningful_ones_kept():
+    html = b'<html><body><img class="hero" style="x" alt="Biang biang noodles" onclick="go()"></body></html>'
+    page_one = build_document(html, PAGE_URL).pages[0]
+    assert 'alt="Biang biang noodles"' in page_one
+    assert "hero" not in page_one and "onclick" not in page_one and "style" not in page_one
+
+
+def test_hidden_text_is_kept_because_menus_sit_in_hidden_tabs():
+    html = b'<html><body><div style="display:none"><p>Gluten-free crust $16</p></div></body></html>'
+    assert "Gluten-free crust $16" in build_document(html, PAGE_URL).pages[0]
+
+
+def test_body_comes_first_and_a_large_head_data_blob_goes_to_the_site_data_pages():
+    blob = '{"menu": "' + "x" * (PAGE_SIZE_CHARS * 3) + '"}'
+    html = f"""<html><head><title>Cafe</title><script>window.__BOOTSTRAP_STATE__ = {blob};</script>
+    <script>console.log("code")</script></head>
+    <body><p>Butter chicken bowl $14</p></body></html>""".encode()
+    document = build_document(html, PAGE_URL)
+    assert document.content_page_count == 1
+    assert "Butter chicken bowl $14" in document.pages[0] and "__BOOTSTRAP_STATE__" not in document.pages[0]
+    site_data = "".join(document.pages[1:])
+    assert "<title>Cafe</title>" in site_data and "__BOOTSTRAP_STATE__" in site_data
+    assert 'console.log' not in "".join(document.pages)
+
+
+def test_json_ld_is_kept_as_site_data():
+    html = b"""<html><head><script type="application/ld+json">{"servesCuisine": "Ethiopian"}</script></head>
+    <body><p>Hi</p></body></html>"""
+    assert '"servesCuisine": "Ethiopian"' in "".join(build_document(html, PAGE_URL).pages)
+
+
+def test_pages_cover_the_whole_text_in_order_and_break_after_a_tag():
+    text = "<p>line of menu text</p>" * 5000
+    pages = split_into_pages(text)
+    assert "".join(pages) == text
+    assert all(len(page) <= PAGE_SIZE_CHARS for page in pages)
+    assert all(page.endswith(">") for page in pages)
+
+
+def test_a_page_with_no_tag_end_near_the_limit_keeps_its_full_size():
+    pages = split_into_pages("<p>" + "x" * (PAGE_SIZE_CHARS * 2))
+    assert len(pages[0]) == PAGE_SIZE_CHARS
+
+
+def test_the_same_html_always_gives_the_same_pages():
+    html = ("<html><body>" + "<p>Dish $12</p>" * 5000 + "</body></html>").encode()
+    assert build_document(html, PAGE_URL).pages == build_document(html, PAGE_URL).pages
+
+
+def test_page_one_has_the_page_map_links_and_a_pointer_to_the_next_page():
+    html = ("<html><body><a href='/menu'>Menu</a>" + "<p>Dish $12</p>" * 5000 + "</body></html>").encode()
+    document = build_document(html, PAGE_URL)
+    text = format_page(document, 1)
+    assert f"## Page 1 of {len(document.pages)}" in text and "page content as simplified HTML" in text
+    assert "Call browse_website with page=2" in text and "## Links on this site" in text
+    assert "## Links on this site" not in format_page(document, 2)
+    assert "Call browse_website" not in format_page(document, len(document.pages))
+
+
+def test_a_page_number_out_of_range_is_explained():
+    document = build_document(HTML, PAGE_URL)
+    assert "There is no page 9" in format_page(document, 9)
+    assert "There is no page 0" in format_page(document, 0)
+
+
+def test_a_body_without_text_points_the_model_at_the_site_data():
+    html = b"""<html><head><script>window.__BOOTSTRAP_STATE__ = {"about": "Mumbai street food"};</script></head>
+    <body><div id="app"></div></body></html>"""
+    text = format_page(build_document(html, PAGE_URL), 1)
+    assert "built by JavaScript" in text and "Page 2: site data" in text
 
 
 def test_links_are_same_site_deduped_and_menu_links_first():
@@ -62,50 +134,10 @@ def test_link_list_is_capped():
     assert len(extract_links(f"<html><body>{anchors}</body></html>".encode(), PAGE_URL)) == MAX_LINKS
 
 
-def test_visible_text_the_extractor_drops_is_kept_once_and_hidden_text_is_not():
-    menu_items = "".join(f"<li>Dish {i}: hand-pulled biang biang noodles, $14</li>" for i in range(3))
-    html = f"""
-    <html><body>
-      <nav><a href="/menu">Menu</a></nav>
-      <article><h1>Our Story</h1><p>{"We have cooked Xi'an food in New York for twenty years. " * 8}</p></article>
-      <ul class="menu">{menu_items}</ul>
-      <div class="press">"A hearty bowl of spicy beef with hand-pulled noodles."</div>
-      <div style="display: none">gluten free pizza seattle</div>
-      <p hidden>celiac safe</p><span aria-hidden="true">halal certified</span>
-      <footer>Order online</footer><footer>Order online</footer>
-    </body></html>
-    """.encode()
-    content = build_page(html, PAGE_URL).content
-    assert "Xi'an food in New York" in content
-    assert "Dish 2: hand-pulled biang biang noodles, $14" in content
-    assert "spicy beef with hand-pulled noodles" in content
-    assert content.count("Order online") == 1
-    assert "gluten free" not in content and "celiac" not in content and "halal" not in content
-
-
-def test_short_page_keeps_every_visible_line():
-    html = b"<html><body><div><span>Gluten-free crust available</span></div><div>Open 11-9</div></body></html>"
-    content = build_page(html, PAGE_URL).content
-    assert "Gluten-free crust available" in content and "Open 11-9" in content
-
-
-def test_truncate_cuts_on_a_line_boundary():
-    content = "\n".join(["line of menu text"] * 2000)
-    cut, truncated = truncate(content)
-    assert truncated and len(cut) <= MAX_CONTENT_CHARS and not cut.endswith("lin")
-    assert truncate("short") == ("short", False)
-
-
-def test_truncate_keeps_the_budget_when_the_last_line_break_is_far_back():
-    content = "Header\n" + "x" * (MAX_CONTENT_CHARS * 2)
-    cut, truncated = truncate(content)
-    assert truncated and len(cut) == MAX_CONTENT_CHARS
-
-
 def test_format_marks_unreadable_pdf_links_and_empty_pages():
-    text = format_page(build_page(b"<html><body><div></div><a href='/menu.pdf'></a></body></html>", PAGE_URL))
-    assert "No readable text" in text
+    text = format_page(build_document(b"<html><body><div></div><a href='/menu.pdf'></a></body></html>", PAGE_URL), 1)
     assert "PDF or image, cannot be opened" in text
+    assert "Nothing readable" in format_page(build_document(b"", PAGE_URL), 1)
 
 
 def test_redirect_to_a_private_address_is_blocked(monkeypatch):
@@ -178,5 +210,5 @@ def test_download_at_or_under_the_cap_is_not_flagged():
 
 
 def test_capped_download_is_noted_for_the_model():
-    assert "only its start was read" in format_page(build_page(HTML, PAGE_URL, download_capped=True))
-    assert "only its start was read" not in format_page(build_page(HTML, PAGE_URL))
+    assert "only its start was read" in format_page(build_document(HTML, PAGE_URL, download_capped=True), 1)
+    assert "only its start was read" not in format_page(build_document(HTML, PAGE_URL), 1)
