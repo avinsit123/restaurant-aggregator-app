@@ -84,15 +84,7 @@ export function ResultsMap({ results, userCoords, activeId, onSelect, visible = 
     if (userCoords) {
       const userPos: L.LatLngExpression = [userCoords.lat, userCoords.lng]
       points.push(userPos)
-      L.circleMarker(userPos, {
-        radius: 7,
-        color: '#ffffff',
-        weight: 2.5,
-        fillColor: '#2563eb',
-        fillOpacity: 0.95,
-      })
-        .bindTooltip('Your approximate location')
-        .addTo(layerGroup)
+      L.marker(userPos, { icon: makeUserPinIcon(), interactive: false, zIndexOffset: 500 }).addTo(layerGroup)
     }
 
     if (points.length > 0) {
@@ -129,6 +121,15 @@ export function ResultsMap({ results, userCoords, activeId, onSelect, visible = 
       className="h-full w-full overflow-hidden rounded-2xl border border-stone-200/70 bg-stone-100 shadow-[0_1px_2px_rgba(68,40,20,0.05),0_8px_24px_-16px_rgba(68,40,20,0.18)]"
     />
   )
+}
+
+function makeUserPinIcon(): L.DivIcon {
+  return L.divIcon({
+    className: 'rf-pin-wrapper',
+    html: '<span class="rf-user-pin"><span class="rf-user-dot"></span>You are here</span>',
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  })
 }
 
 function makePinIcon(rank: number, active: boolean): L.DivIcon {

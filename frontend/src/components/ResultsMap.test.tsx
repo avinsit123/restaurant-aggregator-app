@@ -23,6 +23,7 @@ describe('ResultsMap', () => {
     )
 
     expect(screen.getByRole('region', { name: 'Map of restaurant results' })).toBeInTheDocument()
+    expect(screen.getByText('You are here')).toBeInTheDocument()
     const pin1 = screen.getByText('1')
     const pin2 = screen.getByText('2')
     expect(pin1).toHaveClass('rf-pin')
@@ -32,7 +33,7 @@ describe('ResultsMap', () => {
     expect(onSelect).toHaveBeenCalledWith(fixture.results[1].restaurant.id)
   })
 
-  it('highlights the active pin', () => {
+  it('highlights the active pin and omits the user pin when userCoords is null', () => {
     render(
       <ResultsMap
         results={fixture.results}
@@ -42,6 +43,7 @@ describe('ResultsMap', () => {
       />,
     )
 
+    expect(screen.queryByText('You are here')).not.toBeInTheDocument()
     expect(screen.getByText('1')).toHaveClass('rf-pin-active')
     expect(screen.getByText('2')).not.toHaveClass('rf-pin-active')
   })
