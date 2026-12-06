@@ -13,9 +13,9 @@ dependencies = [
     "langgraph-checkpoint-postgres",
     "psycopg[binary,pool]",
     "requests",
-    "trafilatura>=2.4.0",
     "openinference-instrumentation-langchain>=0.1.90",
     "arize-otel>=0.14.1",
+    "lxml>=6.2.1",
 ]
 
 [build-system]
