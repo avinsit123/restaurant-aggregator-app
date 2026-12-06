@@ -83,7 +83,14 @@ function App() {
       case 'loading':
         return <LoadingState label={screen.label} phase={screen.phase} />
       case 'results':
-        return <ResultsScreen response={screen.response} refinedWith={screen.refinedWith} onRefine={refine} />
+        return (
+          <ResultsScreen
+            response={screen.response}
+            refinedWith={screen.refinedWith}
+            userCoords={userLocation.current.coords}
+            onRefine={refine}
+          />
+        )
       case 'needs_location':
         return <NeedsLocationScreen query={screen.query} onPlace={(place) => refine(`in ${place}`)} onUseLocation={shareMyLocation} />
       case 'error':
