@@ -8,7 +8,6 @@ from app.agent.tools import (
     GOOGLE_PRICE_LEVELS,
     _search_google_places,
     build_price_levels,
-    clear_search_cache,
     fetch_places,
     normalize_min_rating,
     search_google_places,
@@ -26,13 +25,6 @@ def make_area(*, within_miles: float | None = None, biased: bool = False) -> Sea
         viewport=viewport,
     )
     return SearchArea(location=location, viewport=viewport, within_miles=within_miles, biased=biased)
-
-
-@pytest.fixture(autouse=True)
-def reset_caches():
-    clear_search_cache()
-    yield
-    clear_search_cache()
 
 
 def test_tool_schema_exposes_all_search_parameters():
@@ -134,27 +126,6 @@ def test_fetch_places_sends_filters_bias_and_pagination(monkeypatch):
     assert body["minRating"] == 4.0
     assert body["rankPreference"] == "DISTANCE"
     assert body["pageToken"] == "tok-page-1"
-
-
-def test_fetch_places_caches_identical_requests(monkeypatch):
-    calls = 0
-
-    def fake_request(method, url, headers=None, json=None):
-        nonlocal calls
-        calls += 1
-        return {"places": [{"id": "place-1"}], "nextPageToken": "tok-2"}
-
-    monkeypatch.setattr(tools, "request_google", fake_request)
-
-    area = make_area(biased=False)
-    first = fetch_places("tacos", area, max_price_tier=1)
-    second = fetch_places("tacos", area, max_price_tier=1)
-    assert first == second
-    assert calls == 1
-
-    # Different filter triggers a fresh call
-    fetch_places("tacos", area, max_price_tier=2)
-    assert calls == 2
 
 
 def test_to_model_text_includes_pagination_note_only_when_token_present():

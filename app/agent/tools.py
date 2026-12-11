@@ -1,9 +1,6 @@
 import hashlib
 import inspect
-import json
 import math
-import threading
-import time
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -66,11 +63,6 @@ GOOGLE_FIELD_MASK = ",".join(
     ]
 )
 RANK_PREFERENCES = {"relevance": "RELEVANCE", "distance": "DISTANCE"}
-SEARCH_CACHE_TTL_SECONDS = 300.0
-OPEN_NOW_CACHE_TTL_SECONDS = 60.0
-SEARCH_CACHE_MAX_ENTRIES = 128
-_search_cache_lock = threading.Lock()
-_search_cache: dict[str, tuple[float, list[dict], str | None]] = {}
 # Fields that live on the artifact for the frontend but are excluded from the model's
 # text in search results. website is sent to both: the model needs it to call browse_website,
 # and the frontend renders it.
@@ -228,36 +220,6 @@ def build_price_levels(min_price_tier: int | None, max_price_tier: int | None) -
     return list(GOOGLE_PRICE_LEVELS[lo - 1 : hi])
 
 
-def clear_search_cache() -> None:
-    with _search_cache_lock:
-        _search_cache.clear()
-
-
-def _get_cached_search(key: str) -> tuple[list[dict], str | None] | None:
-    now = time.monotonic()
-    with _search_cache_lock:
-        entry = _search_cache.get(key)
-        if entry is None:
-            return None
-        expires_at, places, next_page_token = entry
-        if now >= expires_at:
-            _search_cache.pop(key, None)
-            return None
-        return places, next_page_token
-
-
-def _put_cached_search(key: str, places: list[dict], next_page_token: str | None, ttl: float) -> None:
-    now = time.monotonic()
-    with _search_cache_lock:
-        if len(_search_cache) >= SEARCH_CACHE_MAX_ENTRIES:
-            expired = [k for k, (exp, _, _) in _search_cache.items() if now >= exp]
-            for k in expired:
-                _search_cache.pop(k, None)
-            if len(_search_cache) >= SEARCH_CACHE_MAX_ENTRIES:
-                _search_cache.pop(next(iter(_search_cache)))
-        _search_cache[key] = (now + ttl, places, next_page_token)
-
-
 def fetch_places(
     text_query: str,
     area: SearchArea,
@@ -289,17 +251,8 @@ def fetch_places(
     if page_token:
         body["pageToken"] = page_token
 
-    cache_key = json.dumps(body, sort_keys=True)
-    cached = _get_cached_search(cache_key)
-    if cached is not None:
-        return cached
-
     data = request_google("POST", f"{GOOGLE_PLACES_BASE_URL}/v1/places:searchText", headers=headers, json=body)
-    places = data.get("places", [])
-    next_page_token = data.get("nextPageToken")
-    ttl = OPEN_NOW_CACHE_TTL_SECONDS if open_now is True else SEARCH_CACHE_TTL_SECONDS
-    _put_cached_search(cache_key, places, next_page_token, ttl)
-    return places, next_page_token
+    return data.get("places", []), data.get("nextPageToken")
 
 
 def short_id(prefix: str, provider_id: str) -> str:
