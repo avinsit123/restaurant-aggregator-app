@@ -1,5 +1,6 @@
 import logging
 import math
+from functools import lru_cache
 from typing import Protocol
 
 import requests
@@ -90,8 +91,25 @@ class Geocoder(Protocol):
 
 
 class GoogleGeocoder:
+    def __init__(self) -> None:
+        self._resolve_cached = lru_cache(maxsize=256)(self._resolve_uncached)
+        self._reverse_cached = lru_cache(maxsize=256)(self._reverse_uncached)
+
+    def clear_cache(self) -> None:
+        self._resolve_cached.cache_clear()
+        self._reverse_cached.cache_clear()
+
     def resolve(self, text: str) -> ResolvedLocation | None:
-        results = self._geocode({"address": text})
+        normalized = " ".join(text.split()).lower()
+        if not normalized:
+            return None
+        resolved = self._resolve_cached(normalized)
+        if resolved is None:
+            return None
+        return resolved.model_copy(update={"query": text})
+
+    def _resolve_uncached(self, normalized_text: str) -> ResolvedLocation | None:
+        results = self._geocode({"address": normalized_text})
         if not results:
             return None
 
@@ -100,7 +118,7 @@ class GoogleGeocoder:
         northeast = geometry["viewport"]["northeast"]
         southwest = geometry["viewport"]["southwest"]
         return ResolvedLocation(
-            query=text,
+            query=normalized_text,
             formatted_address=best["formatted_address"],
             place_type=(best.get("types") or [None])[0],
             center=(geometry["location"]["lat"], geometry["location"]["lng"]),
@@ -114,6 +132,11 @@ class GoogleGeocoder:
         )
 
     def reverse(self, coords: tuple[float, float]) -> str | None:
+        lat, lng = coords
+        # ~11m precision is plenty for neighborhood/locality lookup and avoids duplicate calls on refinements
+        return self._reverse_cached((round(lat, 4), round(lng, 4)))
+
+    def _reverse_uncached(self, coords: tuple[float, float]) -> str | None:
         lat, lng = coords
         for result_type in REVERSE_GEOCODE_RESULT_TYPES:
             results = self._geocode({"latlng": f"{lat},{lng}", "result_type": result_type})
@@ -138,22 +161,35 @@ class SearchArea(BaseModel):
     location: ResolvedLocation
     viewport: Viewport
     within_miles: float | None = None
+    biased: bool = False
 
     def describe(self) -> str:
         place = f"{self.location.formatted_address} ({self.location.place_type})"
-        scope = f"within {self.within_miles} miles of {place}" if self.within_miles else f"in {place}"
+        if self.within_miles:
+            scope = f"within {self.within_miles} miles of {place}"
+        elif self.biased:
+            scope = f"in and near {place}"
+        else:
+            scope = f"in {place}"
         description = f"Searched {scope}. distance_miles is measured from its center."
         if self.location.partial_match:
             description = f"'{self.location.query}' was not found exactly. " + description
         return description
 
 
-def search_area(location_text: str, within_miles: float | None, geocoder: Geocoder) -> SearchArea | None:
+def search_area(
+    location_text: str,
+    within_miles: float | None,
+    geocoder: Geocoder,
+    include_nearby: bool = False,
+) -> SearchArea | None:
     resolved = geocoder.resolve(location_text)
     if resolved is None:
         return None
     viewport = Viewport.around(resolved.center, within_miles) if within_miles else resolved.viewport
-    return SearchArea(location=resolved, viewport=viewport, within_miles=within_miles)
+    # Explicit distance constraints always stay a hard restriction, never a soft bias
+    biased = include_nearby and within_miles is None
+    return SearchArea(location=resolved, viewport=viewport, within_miles=within_miles, biased=biased)
 
 
 def distance_miles(a: tuple[float, float], b: tuple[float, float]) -> float:

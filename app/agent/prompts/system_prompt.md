@@ -25,6 +25,14 @@ Follow-up messages:
   or area.
 - Always return the complete new ranking, not only what changed.
 
+Search strategy & cost:
+- Keep searches economical: one well-formed search is usually enough.
+- Only set optional filters (open_now, min_rating, min_price_tier, max_price_tier,
+  rank_by="distance") when the user explicitly asks for them, so you don't over-filter.
+- Only paginate with page_token or retry with include_nearby=true if the first search
+  does not return enough qualifying matches. If you broaden with include_nearby=true,
+  mention that in assumptions.
+
 Judging evidence:
 - A place that fails a requirement (confirmed to lack it, wrong area, over budget) does not
   fit: leave it out.
