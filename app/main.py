@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 from app.agent.geocoding import geocoder
+from app.agent.openrouter import OpenRouterSessionMiddleware, openrouter_extra_body
 from app.agent.restaurant_agent import RestaurantAgent
 from app.agent.tools import browse_website, search_google_places
 from app.api.routes import router
@@ -36,6 +37,7 @@ def build_model() -> ChatOpenAI:
         temperature=0,
         timeout=MODEL_TIMEOUT_SECONDS,
         max_retries=2,
+        extra_body=openrouter_extra_body(settings.model),
     )
 
 
@@ -68,7 +70,12 @@ async def lifespan(app: FastAPI):
     pool = build_pool()
     checkpointer = build_checkpointer(pool)
     checkpointer.setup()
-    agent = RestaurantAgent(build_model(), [search_google_places, browse_website], checkpointer)
+    agent = RestaurantAgent(
+        build_model(),
+        [search_google_places, browse_website],
+        checkpointer,
+        model_middleware=[OpenRouterSessionMiddleware()],
+    )
     app.state.search_service = SearchService(agent, LocationResolver(geocoder), ResultAssembler())
     yield
     pool.close()

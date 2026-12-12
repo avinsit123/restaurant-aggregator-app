@@ -1,10 +1,11 @@
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
+from langchain.agents.middleware import AgentMiddleware, ModelCallLimitMiddleware, ToolCallLimitMiddleware
 from langchain.agents.structured_output import ProviderStrategy
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, ToolMessage
@@ -30,7 +31,13 @@ class AgentResult:
 
 
 class RestaurantAgent:
-    def __init__(self, model: BaseChatModel, tools: list[BaseTool], checkpointer: BaseCheckpointSaver):
+    def __init__(
+        self,
+        model: BaseChatModel,
+        tools: list[BaseTool],
+        checkpointer: BaseCheckpointSaver,
+        model_middleware: Sequence[AgentMiddleware] = (),
+    ):
         self._checkpointer = checkpointer
         self._graph = create_agent(
             model=model,
@@ -41,6 +48,7 @@ class RestaurantAgent:
                 ModelCallLimitMiddleware(run_limit=settings.max_model_calls),
                 ToolCallLimitMiddleware(tool_name="search_google_places", run_limit=settings.max_search_calls),
                 ToolCallLimitMiddleware(tool_name="browse_website", run_limit=settings.max_browse_calls),
+                *model_middleware,
             ],
             checkpointer=checkpointer,
         )
