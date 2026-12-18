@@ -22,6 +22,7 @@ export type SearchAction =
   | { type: 'requestStarted'; request: SentRequest }
   | { type: 'requestSucceeded'; response: SearchResponse }
   | { type: 'requestFailed'; status: number }
+  | { type: 'restore'; searchId: string; response: SearchResponse; refinedWith: string | null; lastRequest: SentRequest | null }
   | { type: 'newSearch' }
 
 export const GENERIC_ERROR = 'Something went wrong. Please try again.'
@@ -66,6 +67,13 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
         screen: { kind: 'error', message: expired ? EXPIRED_ERROR : GENERIC_ERROR, expired },
       }
     }
+
+    case 'restore':
+      return {
+        screen: { kind: 'results', response: action.response, refinedWith: action.refinedWith },
+        searchId: action.searchId,
+        lastRequest: action.lastRequest,
+      }
 
     case 'newSearch':
       return initialState
