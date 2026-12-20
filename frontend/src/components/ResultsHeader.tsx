@@ -18,7 +18,6 @@ export function ResultsHeader({ interpretedQuery, assumptions, focusKey }: Resul
       </h1>
       {assumptions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[13px] text-stone-600">Assumed:</span>
           {assumptions.map((assumption, index) => (
             <Chip key={index} kind="neutral">
               {assumption}
