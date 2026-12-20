@@ -91,4 +91,18 @@ describe('searchReducer', () => {
     const state = run(searchRamen, { type: 'requestSucceeded', response: ramen }, { type: 'newSearch' })
     expect(state).toEqual(initialState)
   })
+
+  it('restores a cached search snapshot without losing search id or last request', () => {
+    const restored = run({
+      type: 'restore',
+      searchId: ramen.search_id,
+      response: ramen,
+      refinedWith: 'cheaper',
+      lastRequest: { type: 'refine', message: 'cheaper' },
+    })
+
+    expect(restored.screen).toEqual({ kind: 'results', response: ramen, refinedWith: 'cheaper' })
+    expect(restored.searchId).toBe(ramen.search_id)
+    expect(restored.lastRequest).toEqual({ type: 'refine', message: 'cheaper' })
+  })
 })

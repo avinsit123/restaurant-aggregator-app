@@ -1,4 +1,4 @@
-import { useReducer, useRef } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { ApiError, refineSearch, startSearch } from './api/client'
 import type { Coords, SearchResponse } from './api/types'
 import { ErrorState } from './components/ErrorState'
@@ -8,16 +8,93 @@ import { LoadingState } from './components/LoadingState'
 import { NeedsLocationScreen } from './components/NeedsLocationScreen'
 import { ResultsScreen } from './components/ResultsScreen'
 import { getApproximateLocation } from './lib/location'
-import { initialState, searchReducer, type Screen, type SentRequest } from './state/searchReducer'
+import {
+  getHistoryEntry,
+  getRecentSearches,
+  hashForEntry,
+  parseEntryIdFromHash,
+  readHistory,
+  saveHistoryEntry,
+  type SearchHistoryEntry,
+} from './lib/searchHistory'
+import { initialState, searchReducer, type Screen, type SearchState, type SentRequest } from './state/searchReducer'
 
 // Asked once per tab, on the first search; kept in memory only, never in storage
 type UserLocation = { asked: boolean; coords: Coords | null }
 
+function loadInitialState(): SearchState {
+  const entryId = parseEntryIdFromHash(window.location.hash)
+  if (!entryId) {
+    return initialState
+  }
+  const entry = getHistoryEntry(entryId)
+  if (!entry) {
+    return initialState
+  }
+  return {
+    screen: { kind: 'results', response: entry.response, refinedWith: entry.refinedWith },
+    searchId: entry.searchId,
+    lastRequest: entry.lastRequest,
+  }
+}
+
+function nextHistoryStep(entries: SearchHistoryEntry[]): number {
+  let max = -1
+  for (const entry of entries) {
+    const step = Number(entry.entryId.split(':').pop())
+    if (Number.isInteger(step) && step > max) {
+      max = step
+    }
+  }
+  return max + 1
+}
+
 function App() {
-  const [state, dispatch] = useReducer(searchReducer, initialState)
-  // Counts requests, so an answer that arrives after "New search" or a newer request is ignored
+  const [state, dispatch] = useReducer(searchReducer, undefined, loadInitialState)
+  const [historyEntries, setHistoryEntries] = useState<SearchHistoryEntry[]>(() => readHistory())
+  // Counts requests, so an answer that arrives after "New search", Back, or a newer request is ignored
   const latestRequest = useRef(0)
   const userLocation = useRef<UserLocation>({ asked: false, coords: null })
+  const historyStep = useRef(nextHistoryStep(historyEntries))
+
+  useEffect(() => {
+    function handlePopState() {
+      // Cancel any in-flight request so it can't overwrite the screen the user navigated back to
+      latestRequest.current++
+      const entryId = parseEntryIdFromHash(window.location.hash)
+      if (!entryId) {
+        dispatch({ type: 'newSearch' })
+        return
+      }
+      const entry = getHistoryEntry(entryId)
+      if (!entry) {
+        dispatch({ type: 'newSearch' })
+        return
+      }
+      dispatch({
+        type: 'restore',
+        searchId: entry.searchId,
+        response: entry.response,
+        refinedWith: entry.refinedWith,
+        lastRequest: entry.lastRequest,
+      })
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  function openRecentSearch(entry: SearchHistoryEntry) {
+    latestRequest.current++
+    window.history.pushState(null, '', hashForEntry(entry.entryId))
+    dispatch({
+      type: 'restore',
+      searchId: entry.searchId,
+      response: entry.response,
+      refinedWith: entry.refinedWith,
+      lastRequest: entry.lastRequest,
+    })
+  }
 
   async function send(request: SentRequest) {
     const requestNumber = ++latestRequest.current
@@ -37,6 +114,18 @@ function App() {
       const response = await callApi(request, state.searchId, userLocation.current.coords)
       if (isCurrent()) {
         dispatch({ type: 'requestSucceeded', response })
+        if (response.status === 'ok') {
+          const step = historyStep.current++
+          const entry: SearchHistoryEntry = {
+            entryId: `${response.search_id}:${step}`,
+            searchId: response.search_id,
+            response,
+            refinedWith: request.type === 'refine' ? request.message : null,
+            lastRequest: request,
+          }
+          setHistoryEntries(saveHistoryEntry(entry))
+          window.history.pushState(null, '', hashForEntry(entry.entryId))
+        }
       }
     } catch (error) {
       if (isCurrent()) {
@@ -47,6 +136,9 @@ function App() {
 
   function newSearch() {
     latestRequest.current++
+    if (window.location.hash !== '' && window.location.hash !== '#') {
+      window.history.pushState(null, '', '#')
+    }
     dispatch({ type: 'newSearch' })
   }
 
@@ -79,7 +171,13 @@ function App() {
 
     switch (screen.kind) {
       case 'home':
-        return <HomeScreen onSearch={(query) => send({ type: 'search', query })} />
+        return (
+          <HomeScreen
+            onSearch={(query) => send({ type: 'search', query })}
+            recentSearches={getRecentSearches(historyEntries)}
+            onOpenRecent={openRecentSearch}
+          />
+        )
       case 'loading':
         return <LoadingState label={screen.label} phase={screen.phase} />
       case 'results':

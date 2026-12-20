@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -42,7 +42,11 @@ function allowLocation(lat: number, lng: number) {
   })
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  window.sessionStorage.clear()
+  window.history.replaceState(null, '', '/')
+})
 
 async function search(query: string) {
   const user = userEvent.setup()
@@ -136,5 +140,76 @@ describe('App', () => {
     await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'New search' }))
 
     expect(screen.getByRole('textbox', { name: 'What are you looking for?' })).toHaveValue('')
+  })
+
+  it('restores previous results on browser Back after New search without re-calling the API', async () => {
+    const sent = fakeApi(ramen)
+    const user = await search('ramen in Capitol Hill')
+    await screen.findAllByRole('article')
+    const searchHash = window.location.hash
+    expect(searchHash).toMatch(/^#s=/)
+
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'New search' }))
+    expect(window.location.hash).toBe('')
+
+    act(() => {
+      window.history.replaceState(null, '', searchHash)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+
+    expect(await screen.findByRole('heading', { level: 1, name: ramen.interpreted_query })).toBeInTheDocument()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('restores pre-refinement results on browser Back', async () => {
+    const refined: SearchResponse = { ...ramen, interpreted_query: 'Cheaper ramen in Capitol Hill' }
+    const sent = fakeApi(ramen, refined)
+    const user = await search('ramen in Capitol Hill')
+    await screen.findAllByRole('article')
+    const initialHash = window.location.hash
+
+    await user.click(screen.getByRole('button', { name: 'Cheaper' }))
+    expect(await screen.findByRole('heading', { level: 1, name: refined.interpreted_query })).toBeInTheDocument()
+    expect(window.location.hash).not.toBe(initialHash)
+
+    act(() => {
+      window.history.replaceState(null, '', initialHash)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+
+    expect(await screen.findByRole('heading', { level: 1, name: ramen.interpreted_query })).toBeInTheDocument()
+    expect(sent).toHaveLength(2)
+  })
+
+  it('lists recent searches on HomeScreen and never stores user GPS coordinates', async () => {
+    allowLocation(47.62049, -122.32118)
+    const sent = fakeApi(ramenNearby)
+    const user = await search('ramen near me')
+    await screen.findAllByRole('article')
+
+    const rawStorage = window.sessionStorage.getItem('restaurant_finder_search_history') ?? ''
+    expect(rawStorage).not.toContain('47.62049')
+    expect(rawStorage).not.toContain('-122.32118')
+    expect(rawStorage).not.toContain('userLocation')
+
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'New search' }))
+    const recentSection = screen.getByRole('region', { name: 'Recent searches' })
+    await user.click(within(recentSection).getByRole('button', { name: ramenNearby.interpreted_query }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: ramenNearby.interpreted_query })).toBeInTheDocument()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('restores a saved search when loading directly with a hash URL', async () => {
+    fakeApi(ramen)
+    const user = await search('ramen in Capitol Hill')
+    await screen.findAllByRole('article')
+    const savedHash = window.location.hash
+
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'New search' }))
+    window.history.replaceState(null, '', savedHash)
+
+    render(<App />)
+    expect(screen.getAllByRole('heading', { level: 1, name: ramen.interpreted_query }).length).toBeGreaterThan(0)
   })
 })
