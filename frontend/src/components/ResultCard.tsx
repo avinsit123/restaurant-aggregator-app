@@ -23,16 +23,24 @@ const OPEN_TONE_CLASS: Record<OpenStatus['tone'], string> = {
 type ResultCardProps = {
   item: ResultItem
   rank: number
+  selected?: boolean
+  onMouseEnter?: () => void
+  onMouseLeave?: () => void
 }
 
 // Facts come from Google (restaurant.*); why, matched and caveats are the model's judgment
-export function ResultCard({ item, rank }: ResultCardProps) {
+export function ResultCard({ item, rank, selected = false, onMouseEnter, onMouseLeave }: ResultCardProps) {
   const { restaurant, why, matched, caveats } = item
   const metaLine = formatMetaLine(restaurant.primary_type, restaurant.price_tier, restaurant.price_range)
   const open = openStatus(restaurant.open_now)
+  const borderClass = selected ? 'border-brand-line ring-2 ring-brand/35' : 'border-stone-200/70'
 
   return (
-    <article className="flex flex-col gap-3.5 rounded-2xl border border-stone-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(68,40,20,0.05),0_8px_24px_-16px_rgba(68,40,20,0.18)]">
+    <article
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      className={`flex flex-col gap-3.5 rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(68,40,20,0.05),0_8px_24px_-16px_rgba(68,40,20,0.18)] transition-shadow ${borderClass}`}
+    >
       <div className="flex items-start gap-3.5">
         <div className={`flex size-13 shrink-0 items-center justify-center rounded-[14px] ${cuisineTileClass(restaurant.primary_type)}`}>
           <UtensilsIcon className="size-[22px]" />
