@@ -20,7 +20,7 @@ RestaurantView
     address, primary_type, price_range, today_hours, phone, website, maps_url: str or None
     rating, distance_from_user_miles: float or None
     rating_count, price_tier: int or None (price_tier is 1-4)
-    open_now: bool or None
+    open_now, reservable: bool or None
     coords: Coords or None ({lat, lng}, same shape as the request)
 
 ResultItem
@@ -87,6 +87,9 @@ class RestaurantView(BaseModel):
         default=None, ge=1, le=4, description="1 (inexpensive) to 4 (very expensive)"
     )
     open_now: bool | None = Field(default=None, description="Whether the place was open when the search ran")
+    reservable: bool | None = Field(
+        default=None, description="Whether the place takes reservations; null means Google does not say"
+    )
     coords: Coords | None = Field(default=None, description="Location of the place")
 
 

@@ -73,6 +73,21 @@ export function ResultCard({ item, rank, selected = false, onMouseEnter, onMouse
             </span>
           </div>
           {restaurant.address && <p className="text-[13px] text-stone-600">{restaurant.address}</p>}
+          {(restaurant.phone || restaurant.reservable) && (
+            <div className="flex flex-wrap items-center gap-x-3 text-[13px]">
+              {restaurant.phone && (
+                <a
+                  href={phoneHref(restaurant.phone)}
+                  aria-label={`Call ${restaurant.phone}`}
+                  className="inline-flex min-h-11 items-center gap-1.5 font-medium text-brand-dark no-underline hover:underline"
+                >
+                  <PhoneIcon className="size-4" />
+                  {restaurant.phone}
+                </a>
+              )}
+              {restaurant.reservable && <span className="text-stone-600">Takes reservations</span>}
+            </div>
+          )}
         </div>
       </div>
 
@@ -103,11 +118,6 @@ export function ResultCard({ item, rank, selected = false, onMouseEnter, onMouse
         {restaurant.website && (
           <ActionLink href={restaurant.website} icon={<GlobeIcon className="size-4" />}>
             Website
-          </ActionLink>
-        )}
-        {restaurant.phone && (
-          <ActionLink href={phoneHref(restaurant.phone)} icon={<PhoneIcon className="size-4" />}>
-            Call
           </ActionLink>
         )}
       </div>

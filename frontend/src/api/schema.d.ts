@@ -159,6 +159,11 @@ export interface components {
              * @description Whether the place was open when the search ran
              */
             open_now?: boolean | null;
+            /**
+             * Reservable
+             * @description Whether the place takes reservations; null means Google does not say
+             */
+            reservable?: boolean | null;
             /** @description Location of the place */
             coords?: components["schemas"]["Coords"] | null;
         };

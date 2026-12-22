@@ -80,16 +80,27 @@ describe('ResultCard', () => {
     }
   })
 
-  it('dials the phone number without punctuation', () => {
+  it('shows the phone number as a link that dials it without punctuation', () => {
     const card = renderCard(withRestaurant(first, { phone: '(206) 568-7669' }))
-    expect(within(card).getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:2065687669')
+    const link = within(card).getByRole('link', { name: 'Call (206) 568-7669' })
+    expect(link).toHaveTextContent('(206) 568-7669')
+    expect(link).toHaveAttribute('href', 'tel:2065687669')
+  })
+
+  it.each([
+    [true, true],
+    [false, false],
+    [null, false],
+  ])('with reservable %s, shows the reservations label: %s', (reservable, shown) => {
+    const card = renderCard(withRestaurant(first, { reservable }))
+    expect(within(card).queryByText('Takes reservations') !== null).toBe(shown)
   })
 
   it('hides actions whose data is missing, like the real DANBO result with no phone', () => {
     const danbo = withLocation.results.find((result) => result.restaurant.name.startsWith('Ramen DANBO'))!
     const card = renderCard(withRestaurant(danbo, { website: null }))
 
-    expect(within(card).queryByRole('link', { name: 'Call' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('link', { name: /^Call/ })).not.toBeInTheDocument()
     expect(within(card).queryByRole('link', { name: 'Website' })).not.toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'Directions' })).toBeInTheDocument()
   })
