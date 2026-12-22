@@ -91,7 +91,7 @@ export function ResultsScreen({ response, refinedWith, userCoords, onRefine }: R
               <p className="text-sm text-stone-600">Refine below: try a nearby neighborhood, or drop one of your requirements.</p>
             </div>
           )}
-          <RefineBar onRefine={onRefine} />
+          <RefineBar suggestions={response.suggested_refinements} onRefine={onRefine} />
           {hasResults && <Attribution />}
         </div>
       </div>

@@ -1,5 +1,6 @@
 import hashlib
 import inspect
+import json
 import math
 from datetime import datetime, timezone
 from typing import Literal
@@ -99,14 +100,12 @@ def _search_google_places(
         location: Neighborhood, city or address including the city, e.g. "Capitol Hill,
             Seattle". Results are restricted to this area unless include_nearby is true.
             Never "near me".
-        min_price_tier: Minimum price level using Google's price levels (1 = inexpensive,
-            2 = moderate, 3 = expensive, 4 = very expensive). Setting it may drop places
-            with no price data, so set it only when the user explicitly asks for upscale
+        min_price_tier: Minimum price, from 1 ($, inexpensive) to 4 ($$$$, very expensive).
+            Setting it may drop places with no price data, so set it only when the user explicitly asks for upscale
             or fine dining (e.g. "upscale" -> 3).
-        max_price_tier: Price ceiling using Google's price levels: 1 = inexpensive,
-            2 = moderately priced, 3 = expensive, 4 = very expensive. Results include
-            every level up to the ceiling. Google publishes no dollar ranges; as a rough
-            guide 1 is under ~$25 per person, 2 is $25-50, 3 is $50-100, 4 is over $100.
+        max_price_tier: Price ceiling, from 1 ($, inexpensive) to 4 ($$$$, very expensive).
+            Results include everything up to the ceiling. As a rough guide 1 is under
+            ~$25 per person, 2 is $25-50, 3 is $50-100, 4 is over $100.
             Setting it may drop places with no price data, so set it only when the user
             states or clearly implies a budget ("cheap" -> 1, "under $40" -> 2).
         within_miles: Radius in miles from the center of location. Without it the search covers the
@@ -175,7 +174,7 @@ BROWSE_TOOL_DESCRIPTION = (
     "Open a restaurant's website and return it as simplified HTML (code and styling removed), "
     "split into numbered pages of about 6k tokens. Page 1 says how many pages there are and which "
     "hold the page content and which hold site data (metadata and embedded JSON, which may contain "
-    "the menu on sites built by JavaScript), and lists links on the same site. Start with the website "
+    "the menu when the page content does not), and lists links on the same site. Start with the website "
     "from a search result; linked pages (menu, hours, dinner) can be opened the same way. Open a later "
     "page only when the evidence you need is not on the pages you have read. Use it to verify cuisine, "
     "dietary options, menu variety, hours or pricing that search results leave uncertain. "
@@ -280,6 +279,15 @@ def apply_search_area(restaurants: list[Restaurant], area: SearchArea) -> list[R
     return [r for r in restaurants if r.distance_miles is None or r.distance_miles <= area.within_miles]
 
 
+def to_model_row(restaurant: Restaurant) -> str:
+    # exclude_defaults also drops empty features/lacks, which would otherwise read as "known: none"
+    row = restaurant.model_dump(exclude_defaults=True, exclude=FRONTEND_ONLY_FIELDS)
+    if restaurant.price_tier is not None:
+        # The model repeats what it reads, and "$$" is readable to users where "tier 2" is not
+        row["price_tier"] = "$" * restaurant.price_tier
+    return json.dumps(row, ensure_ascii=False, separators=(",", ":"))
+
+
 def to_model_text(
     restaurants: list[Restaurant],
     area: SearchArea,
@@ -297,9 +305,7 @@ def to_model_text(
         if pagination_note:
             lines.append(pagination_note)
         return "\n".join(lines)
-    # exclude_defaults also drops empty features/lacks, which would otherwise read as "known: none"
-    rows = [r.model_dump_json(exclude_defaults=True, exclude=FRONTEND_ONLY_FIELDS) for r in restaurants]
-    lines = [area.describe(), *rows]
+    lines = [area.describe(), *(to_model_row(restaurant) for restaurant in restaurants)]
     if pagination_note:
         lines.append(pagination_note)
     return "\n".join(lines)

@@ -72,6 +72,13 @@ def test_pagination_note_only_appears_when_next_token_exists():
     assert "next_page_token: tok-2" in to_model_text(restaurants, area, next_page_token="tok-2")
 
 
+def test_model_reads_price_as_dollar_signs():
+    text = to_model_text([Restaurant(id="gp:abc123", name="Café Ramen", price_tier=2)], make_area())
+
+    assert '"price_tier":"$$"' in text
+    assert "Café Ramen" in text
+
+
 def test_geocoder_cache_absorbs_formatting_and_gps_jitter(monkeypatch):
     geo = GoogleGeocoder()
     calls = 0
