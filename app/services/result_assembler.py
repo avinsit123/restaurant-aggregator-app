@@ -24,6 +24,7 @@ from uuid import UUID
 
 from app.agent.geocoding import distance_miles
 from app.agent.models import Restaurant
+from app.agent.tools import RESERVATIONS_LABEL
 from app.api.schemas import Coords, RestaurantView, ResultItem, SearchResponse
 
 if TYPE_CHECKING:
@@ -71,6 +72,13 @@ class ResultAssembler:
             return None
         return round(distance_miles((user_coords.lat, user_coords.lng), restaurant.coords), 1)
 
+    def takes_reservations(self, restaurant: Restaurant) -> bool | None:
+        if RESERVATIONS_LABEL in restaurant.features:
+            return True
+        if RESERVATIONS_LABEL in restaurant.lacks:
+            return False
+        return None
+
     def convert_restaurant_to_restaurant_view(self, restaurant_details: Restaurant) -> RestaurantView:
         coords = None
         if restaurant_details.coords is not None:
@@ -91,5 +99,6 @@ class ResultAssembler:
             rating_count=restaurant_details.rating_count,
             price_tier=restaurant_details.price_tier,
             open_now=restaurant_details.open_now,
+            reservable=self.takes_reservations(restaurant_details),
             coords=coords,
         )

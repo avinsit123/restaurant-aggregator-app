@@ -22,13 +22,14 @@ GOOGLE_PRICE_LEVELS = (
     "PRICE_LEVEL_VERY_EXPENSIVE",
 )
 GOOGLE_PRICE_LEVEL_TO_TIER = {level: tier for tier, level in enumerate(GOOGLE_PRICE_LEVELS, start=1)}
+RESERVATIONS_LABEL = "reservations"
 # Google boolean attribute -> label the model sees in `features` / `lacks`
 GOOGLE_ATTRIBUTE_LABELS = {
     "outdoorSeating": "outdoor seating",
     "goodForGroups": "group-friendly",
     "goodForChildren": "kid-friendly",
     "menuForChildren": "kids menu",
-    "reservable": "reservations",
+    "reservable": RESERVATIONS_LABEL,
     "servesVegetarianFood": "vegetarian options",
     "allowsDogs": "dog-friendly",
     "liveMusic": "live music",

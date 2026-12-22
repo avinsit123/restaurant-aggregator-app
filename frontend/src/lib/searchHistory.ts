@@ -55,9 +55,18 @@ export function getHistoryEntry(entryId: string): SearchHistoryEntry | null {
   return readHistory().find((entry) => entry.entryId === entryId) ?? null
 }
 
+// Google forbids storing photos, and their URLs expire, so restored results fall back to the icon
+function withoutPhotos(entry: SearchHistoryEntry): SearchHistoryEntry {
+  const results = entry.response.results.map((item) => ({
+    ...item,
+    restaurant: { ...item.restaurant, photo: undefined },
+  }))
+  return { ...entry, response: { ...entry.response, results } }
+}
+
 export function saveHistoryEntry(entry: SearchHistoryEntry): SearchHistoryEntry[] {
   const existing = readHistory().filter((item) => item.entryId !== entry.entryId)
-  const next = [entry, ...existing].slice(0, MAX_HISTORY_ENTRIES)
+  const next = [withoutPhotos(entry), ...existing].slice(0, MAX_HISTORY_ENTRIES)
   try {
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next))
   } catch {

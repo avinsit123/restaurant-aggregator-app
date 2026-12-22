@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ResultItem, SearchResponse } from '../api/types'
 import ramenNoLocation from '../test/fixtures/ramenNoLocation.json'
@@ -80,18 +80,60 @@ describe('ResultCard', () => {
     }
   })
 
-  it('dials the phone number without punctuation', () => {
+  it('shows the phone number as a link that dials it without punctuation', () => {
     const card = renderCard(withRestaurant(first, { phone: '(206) 568-7669' }))
-    expect(within(card).getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:2065687669')
+    const link = within(card).getByRole('link', { name: 'Call (206) 568-7669' })
+    expect(link).toHaveTextContent('(206) 568-7669')
+    expect(link).toHaveAttribute('href', 'tel:2065687669')
+  })
+
+  it.each([
+    [true, true],
+    [false, false],
+    [null, false],
+  ])('with reservable %s, shows the reservations label: %s', (reservable, shown) => {
+    const card = renderCard(withRestaurant(first, { reservable }))
+    expect(within(card).queryByText('Takes reservations') !== null).toBe(shown)
   })
 
   it('hides actions whose data is missing, like the real DANBO result with no phone', () => {
     const danbo = withLocation.results.find((result) => result.restaurant.name.startsWith('Ramen DANBO'))!
     const card = renderCard(withRestaurant(danbo, { website: null }))
 
-    expect(within(card).queryByRole('link', { name: 'Call' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('link', { name: /^Call/ })).not.toBeInTheDocument()
     expect(within(card).queryByRole('link', { name: 'Website' })).not.toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'Directions' })).toBeInTheDocument()
+  })
+
+  describe('photo', () => {
+    const photo = {
+      url: 'https://lh3.example/image',
+      author_name: 'Jane D.',
+      author_url: 'https://maps.example/jane',
+      maps_url: 'https://maps.example/photo',
+    }
+    const photoName = `Photo of ${first.restaurant.name}`
+
+    it('shows the photo with its author and a link to it on Google Maps', () => {
+      const card = renderCard(withRestaurant(first, { photo }))
+
+      expect(within(card).getByRole('img', { name: photoName })).toHaveAttribute('src', photo.url)
+      expect(within(card).getByRole('link', { name: 'Jane D.' })).toHaveAttribute('href', photo.author_url)
+      expect(within(card).getByRole('link', { name: 'View on Google Maps' })).toHaveAttribute('href', photo.maps_url)
+    })
+
+    it('removes the photo and its credit when the image fails to load', () => {
+      const card = renderCard(withRestaurant(first, { photo }))
+      fireEvent.error(within(card).getByRole('img', { name: photoName }))
+
+      expect(within(card).queryByRole('img')).not.toBeInTheDocument()
+      expect(within(card).queryByText('Jane D.')).not.toBeInTheDocument()
+    })
+
+    it('shows no image when the restaurant has no photo', () => {
+      const card = renderCard(withRestaurant(first, { photo: null }))
+      expect(within(card).queryByRole('img')).not.toBeInTheDocument()
+    })
   })
 
   it('shows model text as plain text, never as HTML', () => {
