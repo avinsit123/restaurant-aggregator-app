@@ -21,14 +21,14 @@ class GoogleApiError(Exception):
     """A Google call failed. The message is safe to show the model: it never holds a URL or key."""
 
 
-def request_google(method: str, url: str, **kwargs) -> dict:
+def request_google(method: str, url: str, timeout_seconds: float | None = None, **kwargs) -> dict:
     """Send one Google request and return its JSON body.
 
     Every failure becomes a GoogleApiError. Never put str(exc) in it: exception text from
     requests includes the full URL, and the Geocoding URL contains key=....
     """
     try:
-        response = requests.request(method, url, timeout=settings.http_timeout_seconds, **kwargs)
+        response = requests.request(method, url, timeout=timeout_seconds or settings.http_timeout_seconds, **kwargs)
     except requests.Timeout:
         raise GoogleApiError("Google timed out") from None
     except requests.RequestException:

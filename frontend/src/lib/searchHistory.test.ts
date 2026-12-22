@@ -47,6 +47,18 @@ describe('searchHistory', () => {
     expect(getHistoryEntry('missing')).toBeNull()
   })
 
+  it('never stores photos, which Google forbids and whose URLs expire', () => {
+    const entry = makeEntry('s1:0', 's1')
+    const [first] = entry.response.results
+    const photo = { url: 'https://lh3.example/image' }
+    entry.response = { ...entry.response, results: [{ ...first, restaurant: { ...first.restaurant, photo } }] }
+
+    saveHistoryEntry(entry)
+
+    expect(JSON.stringify(window.sessionStorage)).not.toContain(photo.url)
+    expect(getHistoryEntry('s1:0')?.response.results[0].restaurant.name).toBe(first.restaurant.name)
+  })
+
   it('caps stored entries at MAX_HISTORY_ENTRIES keeping the newest', () => {
     for (let i = 0; i < MAX_HISTORY_ENTRIES + 3; i++) {
       saveHistoryEntry(makeEntry(`s${i}:0`, `s${i}`))

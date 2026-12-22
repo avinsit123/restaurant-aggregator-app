@@ -77,6 +77,34 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** PhotoView */
+        PhotoView: {
+            /**
+             * Url
+             * @description Short-lived image URL on Google's servers; load it directly, never store it
+             */
+            url: string;
+            /**
+             * Author Name
+             * @description Who took the photo; Google requires showing it
+             */
+            author_name?: string | null;
+            /**
+             * Author Url
+             * @description The author's Google Maps profile
+             */
+            author_url?: string | null;
+            /**
+             * Author Avatar Url
+             * @description The author's profile picture
+             */
+            author_avatar_url?: string | null;
+            /**
+             * Maps Url
+             * @description This photo on Google Maps
+             */
+            maps_url?: string | null;
+        };
         /** RefinementRequest */
         RefinementRequest: {
             /**
@@ -166,6 +194,8 @@ export interface components {
             reservable?: boolean | null;
             /** @description Location of the place */
             coords?: components["schemas"]["Coords"] | null;
+            /** @description One photo of the place, when Google has one */
+            photo?: components["schemas"]["PhotoView"] | null;
         };
         /** ResultItem */
         ResultItem: {

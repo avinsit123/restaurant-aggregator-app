@@ -22,6 +22,11 @@ RestaurantView
     rating_count, price_tier: int or None (price_tier is 1-4)
     open_now, reservable: bool or None
     coords: Coords or None ({lat, lng}, same shape as the request)
+    photo: PhotoView or None
+
+PhotoView
+    url: str, required
+    author_name, author_url, author_avatar_url, maps_url: str or None
 
 ResultItem
     restaurant: RestaurantView   (facts from Google)
@@ -68,6 +73,14 @@ class RefinementRequest(BaseModel):
     coords: Coords | None = Field(default=None, description="User's current coordinates")
 
 
+class PhotoView(BaseModel):
+    url: str = Field(description="Short-lived image URL on Google's servers; load it directly, never store it")
+    author_name: str | None = Field(default=None, description="Who took the photo; Google requires showing it")
+    author_url: str | None = Field(default=None, description="The author's Google Maps profile")
+    author_avatar_url: str | None = Field(default=None, description="The author's profile picture")
+    maps_url: str | None = Field(default=None, description="This photo on Google Maps")
+
+
 class RestaurantView(BaseModel):
     id: str = Field(description="Short restaurant id, e.g. gp:a3f9c1")
     name: str = Field(description="The place's name")
@@ -91,6 +104,7 @@ class RestaurantView(BaseModel):
         default=None, description="Whether the place takes reservations; null means Google does not say"
     )
     coords: Coords | None = Field(default=None, description="Location of the place")
+    photo: PhotoView | None = Field(default=None, description="One photo of the place, when Google has one")
 
 
 class ResultItem(BaseModel):
