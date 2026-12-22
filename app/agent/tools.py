@@ -108,8 +108,9 @@ def _search_google_places(
             guide 1 is under ~$25 per person, 2 is $25-50, 3 is $50-100, 4 is over $100.
             Setting it may drop places with no price data, so set it only when the user
             states or clearly implies a budget ("cheap" -> 1, "under $40" -> 2).
-        within_miles: Only when the user states a distance, e.g. "within 2 miles" -> 2.
-            Omit it otherwise; the search then covers the whole location.
+        within_miles: Radius in miles from the center of location. Set it when the user states
+            a distance, e.g. "within 2 miles" -> 2, or to widen a search that gave too few
+            qualifying matches. Omit it otherwise; the search then covers the whole location.
         open_now: Set to true only when the user explicitly asks for places open right now.
             Omit otherwise.
         min_rating: Minimum average rating from 0.0 to 5.0 (floored to 0.5 steps, e.g. 4.0
@@ -117,9 +118,9 @@ def _search_google_places(
             rated" / "top rated"; omit otherwise to avoid dropping good spots.
         rank_by: "relevance" (default) or "distance". Set to "distance" only when proximity
             is the main ask (e.g. "closest tacos", "nearest coffee").
-        include_nearby: Default false (strictly inside location). Set to true only when a
-            strict search returned too few matches and nearby neighborhoods are acceptable.
-            Ignored when within_miles is set.
+        include_nearby: Default false (strictly inside location). Set to true only when the user
+            asks for places in or near a location without a distance, e.g. "around Fremont".
+            To widen a search, use within_miles instead. Ignored when within_miles is set.
         page_token: Pass the next_page_token from a previous search result to fetch the
             next page of up to 20 results (repeat the exact same search parameters). Only
             paginate if the current results do not have enough qualifying matches.
@@ -293,7 +294,7 @@ def to_model_text(
         else None
     )
     if not restaurants:
-        lines = [area.describe(), "No results. Try a broader query or set include_nearby=true if nearby areas are acceptable."]
+        lines = [area.describe(), "No results. Try a broader query, or a larger within_miles unless the user stated a distance."]
         if pagination_note:
             lines.append(pagination_note)
         return "\n".join(lines)
