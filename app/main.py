@@ -16,6 +16,7 @@ from app.agent.tools import browse_website, search_google_places
 from app.api.routes import router
 from app.config import settings
 from app.services.location_resolver import LocationResolver
+from app.services.photo_service import PhotoService
 from app.services.result_assembler import ResultAssembler
 from app.services.search_service import SearchService
 from app.tracing import setup_tracing
@@ -76,7 +77,9 @@ async def lifespan(app: FastAPI):
         checkpointer,
         model_middleware=[OpenRouterSessionMiddleware()],
     )
-    app.state.search_service = SearchService(agent, LocationResolver(geocoder), ResultAssembler())
+    app.state.search_service = SearchService(
+        agent, LocationResolver(geocoder), ResultAssembler(), PhotoService()
+    )
     yield
     pool.close()
 

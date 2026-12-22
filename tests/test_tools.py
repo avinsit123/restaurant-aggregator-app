@@ -104,3 +104,9 @@ def test_geocoder_cache_absorbs_formatting_and_gps_jitter(monkeypatch):
     assert geo.reverse((47.62001, -122.32001)) == "Capitol Hill, Seattle, WA, USA"
     assert geo.reverse((47.62004, -122.32004)) == "Capitol Hill, Seattle, WA, USA"
     assert calls == 2
+
+
+def test_search_never_requests_photos():
+    # Search results go to the model and are saved in LangGraph state, where Google forbids keeping photos
+    assert "places.photos" not in GOOGLE_FIELD_MASK.split(",")
+    assert "photo" not in Restaurant.model_fields

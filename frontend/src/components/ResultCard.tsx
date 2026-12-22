@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ResultItem } from '../api/types'
 import { cuisineTileClass } from '../lib/cuisine'
 import {
@@ -13,6 +13,7 @@ import {
 } from '../lib/format'
 import { Chip } from './Chip'
 import { GlobeIcon, PhoneIcon, PinIcon, StarIcon, UtensilsIcon } from './icons'
+import { PlacePhoto } from './PlacePhoto'
 
 const OPEN_TONE_CLASS: Record<OpenStatus['tone'], string> = {
   open: 'text-green-700',
@@ -31,6 +32,8 @@ type ResultCardProps = {
 // Facts come from Google (restaurant.*); why, matched and caveats are the model's judgment
 export function ResultCard({ item, rank, selected = false, onMouseEnter, onMouseLeave }: ResultCardProps) {
   const { restaurant, why, matched, caveats } = item
+  const [photoFailed, setPhotoFailed] = useState(false)
+  const photo = photoFailed ? null : restaurant.photo
   const metaLine = formatMetaLine(restaurant.primary_type, restaurant.price_tier, restaurant.price_range)
   const open = openStatus(restaurant.open_now)
   const borderClass = selected ? 'border-brand-line ring-2 ring-brand/35' : 'border-stone-200/70'
@@ -41,10 +44,14 @@ export function ResultCard({ item, rank, selected = false, onMouseEnter, onMouse
       onMouseLeave={onMouseLeave}
       className={`flex flex-col gap-3.5 rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(68,40,20,0.05),0_8px_24px_-16px_rgba(68,40,20,0.18)] transition-shadow ${borderClass}`}
     >
+      {photo && <PlacePhoto photo={photo} placeName={restaurant.name} onError={() => setPhotoFailed(true)} />}
+
       <div className="flex items-start gap-3.5">
-        <div className={`flex size-13 shrink-0 items-center justify-center rounded-[14px] ${cuisineTileClass(restaurant.primary_type)}`}>
-          <UtensilsIcon className="size-[22px]" />
-        </div>
+        {!photo && (
+          <div className={`flex size-13 shrink-0 items-center justify-center rounded-[14px] ${cuisineTileClass(restaurant.primary_type)}`}>
+            <UtensilsIcon className="size-[22px]" />
+          </div>
+        )}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="rounded-full bg-brand px-2.5 py-px text-[13px] font-bold text-white">#{rank}</span>
@@ -73,6 +80,21 @@ export function ResultCard({ item, rank, selected = false, onMouseEnter, onMouse
             </span>
           </div>
           {restaurant.address && <p className="text-[13px] text-stone-600">{restaurant.address}</p>}
+          {(restaurant.phone || restaurant.reservable) && (
+            <div className="flex flex-wrap items-center gap-x-3 text-[13px]">
+              {restaurant.phone && (
+                <a
+                  href={phoneHref(restaurant.phone)}
+                  aria-label={`Call ${restaurant.phone}`}
+                  className="inline-flex min-h-11 items-center gap-1.5 font-medium text-brand-dark no-underline hover:underline"
+                >
+                  <PhoneIcon className="size-4" />
+                  {restaurant.phone}
+                </a>
+              )}
+              {restaurant.reservable && <span className="text-stone-600">Takes reservations</span>}
+            </div>
+          )}
         </div>
       </div>
 
@@ -103,11 +125,6 @@ export function ResultCard({ item, rank, selected = false, onMouseEnter, onMouse
         {restaurant.website && (
           <ActionLink href={restaurant.website} icon={<GlobeIcon className="size-4" />}>
             Website
-          </ActionLink>
-        )}
-        {restaurant.phone && (
-          <ActionLink href={phoneHref(restaurant.phone)} icon={<PhoneIcon className="size-4" />}>
-            Call
           </ActionLink>
         )}
       </div>
