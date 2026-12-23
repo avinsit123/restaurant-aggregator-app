@@ -8,3 +8,4 @@ __pycache__/
 static/
 transcripts/
 .claude/
+.arize-tmp-traces/

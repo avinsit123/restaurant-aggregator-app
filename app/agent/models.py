@@ -47,7 +47,7 @@ class Restaurant(BaseModel):
 
 
 class RankedPick(BaseModel):
-    candidate_id: str = Field(description="Exact id from a search result, e.g. 'gp:a3f9c1'")
+    candidate_id: str = Field(description="Exact id from a search result")
     reason: str = Field(
         description="One sentence citing the evidence (features, summary, rating) for why it fits"
     )

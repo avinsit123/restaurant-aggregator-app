@@ -1,7 +1,7 @@
 from app.agent import tools
 from app.agent.geocoding import GoogleGeocoder, ResolvedLocation, SearchArea, Viewport, search_area
 from app.agent.models import Restaurant
-from app.agent.tools import GOOGLE_FIELD_MASK, fetch_places, to_model_text
+from app.agent.tools import GOOGLE_FIELD_MASK, fetch_places, to_model_text, short_id
 
 
 def make_area(*, within_miles: float | None = None, biased: bool = False) -> SearchArea:
@@ -110,3 +110,9 @@ def test_search_never_requests_photos():
     # Search results go to the model and are saved in LangGraph state, where Google forbids keeping photos
     assert "places.photos" not in GOOGLE_FIELD_MASK.split(",")
     assert "photo" not in Restaurant.model_fields
+
+def test_short_id_generates_accurate_id():
+    kizuki = "Kizuki Ramen & Izakaya （Capitol Hill）"
+
+    assert short_id("ChIJG6lbkM1qkFQRP8iOMgqQvvo", "Ramen DANBO Capitol Hill") == "ramen-danbo-capitol-hill-685a"
+    assert short_id("place-1", kizuki).startswith("kizuki-ramen-izakaya-capitol-hill-")

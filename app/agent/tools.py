@@ -12,6 +12,7 @@ from app.agent.geocoding import GoogleApiError, SearchArea, distance_miles, geoc
 from app.agent.models import Restaurant
 from app.agent.website import browse
 from app.config import settings
+import re
 
 
 GOOGLE_PLACES_BASE_URL = "https://places.googleapis.com"
@@ -68,7 +69,7 @@ RANK_PREFERENCES = {"relevance": "RELEVANCE", "distance": "DISTANCE"}
 # text in search results. website is sent to both: the model needs it to call browse_website,
 # and the frontend renders it.
 FRONTEND_ONLY_FIELDS = {"coords", "maps_url", "provider_id", "today_hours", "phone"}
-SHORT_ID_LENGTH = 6
+SHORT_ID_LENGTH = 4
 # Google tags nearly every result with these; they cost tokens and carry no signal
 GENERIC_GOOGLE_TYPES = {"restaurant", "food", "point_of_interest", "establishment"}
 
@@ -255,11 +256,12 @@ def fetch_places(
     return data.get("places", []), data.get("nextPageToken")
 
 
-def short_id(prefix: str, provider_id: str) -> str:
+def short_id(provider_id: str, restaurant_name: str) -> str:
     # The model must copy ids into its answer; long random provider ids get miscopied.
     # A hash keeps the same place on the same short id across searches without shared state.
+    split_restaurant_names = re.sub(r"[^a-z0-9]+", "-", restaurant_name.lower()).strip("-")
     digest = hashlib.sha1(provider_id.encode()).hexdigest()[:SHORT_ID_LENGTH]
-    return f"{prefix}:{digest}"
+    return f"{split_restaurant_names}-{digest}"
 
 
 def unresolved_location_text(location: str) -> str:
@@ -317,27 +319,29 @@ def normalize_google_results(places: list[dict], now_utc: datetime) -> list[Rest
             else None
         )
         features, lacks = google_attributes(p)
-        candidates.append(Restaurant(
-            id=short_id("gp", p.get("id")),
-            provider_id=p.get("id"),
-            name=(p.get("displayName") or {}).get("text"),
-            address=p.get("shortFormattedAddress"),
-            categories=[t for t in p.get("types", []) if t not in GENERIC_GOOGLE_TYPES],
-            coords=coords,
-            primary_type=(p.get("primaryTypeDisplayName") or {}).get("text"),
-            rating=p.get("rating"),
-            rating_count=p.get("userRatingCount"),
-            price_tier=GOOGLE_PRICE_LEVEL_TO_TIER.get(p.get("priceLevel")),
-            price_range=format_price_range(p.get("priceRange")),
-            summary=google_summary(p),
-            features=features,
-            lacks=lacks,
-            open_now=(p.get("currentOpeningHours") or {}).get("openNow"),
-            today_hours=today_hours(p, now_utc),
-            phone=p.get("nationalPhoneNumber"),
-            website=p.get("websiteUri"),
-            maps_url=p.get("googleMapsUri"),
-        ))
+        resturant_name = (p.get("displayName") or {}).get("text")
+        if resturant_name is not None:
+            candidates.append(Restaurant(
+                id=short_id(p.get("id"), restaurant_name=resturant_name),
+                provider_id=p.get("id"),
+                name=resturant_name,
+                address=p.get("shortFormattedAddress"),
+                categories=[t for t in p.get("types", []) if t not in GENERIC_GOOGLE_TYPES],
+                coords=coords,
+                primary_type=(p.get("primaryTypeDisplayName") or {}).get("text"),
+                rating=p.get("rating"),
+                rating_count=p.get("userRatingCount"),
+                price_tier=GOOGLE_PRICE_LEVEL_TO_TIER.get(p.get("priceLevel")),
+                price_range=format_price_range(p.get("priceRange")),
+                summary=google_summary(p),
+                features=features,
+                lacks=lacks,
+                open_now=(p.get("currentOpeningHours") or {}).get("openNow"),
+                today_hours=today_hours(p, now_utc),
+                phone=p.get("nationalPhoneNumber"),
+                website=p.get("websiteUri"),
+                maps_url=p.get("googleMapsUri"),
+            ))
     return candidates
 
 

@@ -82,7 +82,7 @@ class PhotoView(BaseModel):
 
 
 class RestaurantView(BaseModel):
-    id: str = Field(description="Short restaurant id, e.g. gp:a3f9c1")
+    id: str = Field(description="Short restaurant id")
     name: str = Field(description="The place's name")
     address: str | None = Field(default=None, description="Short street address")
     primary_type: str | None = Field(default=None, description="Main kind of place, e.g. Ramen restaurant")
