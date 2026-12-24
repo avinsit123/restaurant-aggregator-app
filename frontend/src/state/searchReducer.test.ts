@@ -12,7 +12,7 @@ import {
 } from './searchReducer'
 
 const ramen = ramenFixture as SearchResponse
-const needsLocation = needsLocationFixture as SearchResponse
+const needsLocation = { ...needsLocationFixture, suggested_refinements: [] } as SearchResponse
 
 // Runs a sequence of actions from the initial state, the way the app would dispatch them
 function run(...actions: SearchAction[]): SearchState {

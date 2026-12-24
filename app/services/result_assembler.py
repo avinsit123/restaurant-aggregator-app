@@ -11,6 +11,7 @@ Rules:
     - ResultItem gets why = pick.reason, plus matched and caveats.
     - SearchResponse copies status, interpreted_query and assumptions from the answer.
       When status is needs_location, results is empty.
+    - suggested_refinements drops blanks and repeats and keeps the first 3.
 
 AgentResult lives in app/agent/restaurant_agent.py (build order step 3);
 distance_miles lives in app/agent/geocoding.py.
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 
 # Providers' native structured output ignores array length limits, so the cap is applied here
 MAX_RESULTS = 5
+MAX_SUGGESTED_REFINEMENTS = 3
 
 
 class ResultAssembler:
@@ -65,7 +67,15 @@ class ResultAssembler:
             interpreted_query=answer.interpreted_query,
             assumptions=answer.assumptions,
             results=results,
+            suggested_refinements=self.clean_refinements(answer.suggested_refinements),
         )
+
+    def clean_refinements(self, suggestions: list[str]) -> list[str]:
+        unique: dict[str, str] = {}
+        for text in map(str.strip, suggestions):
+            if text:
+                unique.setdefault(text.casefold(), text)
+        return list(unique.values())[:MAX_SUGGESTED_REFINEMENTS]
 
     def distance_from_user_miles(self, user_coords: Coords | None, restaurant: Restaurant) -> float | None:
         if user_coords is None or restaurant.coords is None:
