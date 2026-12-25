@@ -1,6 +1,5 @@
+import { GENERIC_ERROR } from '../state/searchReducer'
 import type { Coords, SearchResponse } from './types'
-
-const GENERIC_ERROR = 'Something went wrong. Please try again.'
 
 export class ApiError extends Error {
   // 0 means no response arrived at all (offline, connection reset)

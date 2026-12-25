@@ -1,7 +1,11 @@
 from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
 
 from app.agent.models import FinalAnswer, RankedPick, Restaurant
 from app.api.schemas import PhotoView
+from app.services.errors import RateLimitError, SearchNotFoundError
 from app.services.result_assembler import ResultAssembler
 from app.services.search_service import SearchService
 
@@ -39,9 +43,45 @@ def test_photos_are_requested_only_for_picks_and_matched_to_their_restaurant():
         SimpleNamespace(resolve=lambda coords: None),
         ResultAssembler(),
         photos,
+        SimpleNamespace(consume=lambda visitor: None),
     )
 
-    results = service.start("dinner", None).results
+    results = service.start("dinner", None, "visitor").results
 
     assert photos.requested == ["google-a", "google-b"]
     assert [item.restaurant.photo for item in results] == [None, photo]
+
+
+class PaidCallMade(Exception):
+    pass
+
+
+def paid_call(*_):
+    raise PaidCallMade
+
+
+def service_with(agent, consume) -> SearchService:
+    resolver = SimpleNamespace(resolve=paid_call)
+    return SearchService(agent, resolver, ResultAssembler(), FakePhotoService({}), SimpleNamespace(consume=consume))
+
+
+def test_a_reached_limit_stops_searches_and_refinements_before_any_paid_call():
+    def consume(visitor):
+        raise RateLimitError("limit")
+
+    service = service_with(SimpleNamespace(thread_exists=lambda _: True, run=paid_call), consume)
+
+    with pytest.raises(RateLimitError):
+        service.start("dinner", None, "visitor")
+    with pytest.raises(RateLimitError):
+        service.refine(uuid4(), "cheaper", None, "visitor")
+
+
+def test_refining_an_unknown_search_does_not_use_up_a_search():
+    consumed = []
+    service = service_with(SimpleNamespace(thread_exists=lambda _: False), consumed.append)
+
+    with pytest.raises(SearchNotFoundError):
+        service.refine(uuid4(), "cheaper", None, "visitor")
+
+    assert consumed == []

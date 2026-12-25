@@ -117,5 +117,8 @@ Set these in `.env.local` for local development or as runtime env vars in produc
 | `MAX_SEARCH_CALLS` | No | `4` | Per-run `search_google_places` call guardrail |
 | `MAX_BROWSE_CALLS` | No | `15` | Per-run `browse_website` call guardrail |
 | `HTTP_TIMEOUT_SECONDS` | No | `15` | Outbound HTTP timeout for Google and website fetches |
+| `VISITOR_DAILY_SEARCHES` | No | `10` | Searches and refinements per IP address per day (days start at midnight Pacific) |
+| `SITE_DAILY_SEARCHES` | No | `100` | Searches and refinements per day for the whole site; `0` turns searching off |
+| `SITE_MONTHLY_SEARCHES` | No | `1000` | Searches and refinements per calendar month for the whole site |
 | `ARIZE_SPACE_ID` | No | — | Arize AX space ID (tracing stays off unless both Arize vars are set) |
 | `ARIZE_API_KEY` | No | — | Arize AX API key for OpenTelemetry trace export |

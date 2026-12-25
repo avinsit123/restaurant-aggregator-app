@@ -17,7 +17,7 @@ import {
   saveHistoryEntry,
   type SearchHistoryEntry,
 } from './lib/searchHistory'
-import { initialState, searchReducer, type Screen, type SearchState, type SentRequest } from './state/searchReducer'
+import { GENERIC_ERROR, initialState, searchReducer, type Screen, type SearchState, type SentRequest } from './state/searchReducer'
 
 // Asked once per tab, on the first search; kept in memory only, never in storage
 type UserLocation = { asked: boolean; coords: Coords | null }
@@ -129,7 +129,8 @@ function App() {
       }
     } catch (error) {
       if (isCurrent()) {
-        dispatch({ type: 'requestFailed', status: error instanceof ApiError ? error.status : 0 })
+        const { status, message } = error instanceof ApiError ? error : new ApiError(0, GENERIC_ERROR)
+        dispatch({ type: 'requestFailed', status, message })
       }
     }
   }
@@ -192,7 +193,7 @@ function App() {
       case 'needs_location':
         return <NeedsLocationScreen query={screen.query} onPlace={(place) => refine(`in ${place}`)} onUseLocation={shareMyLocation} />
       case 'error':
-        return <ErrorState message={screen.message} expired={screen.expired} onRetry={retry} onNewSearch={newSearch} />
+        return <ErrorState message={screen.message} canRetry={screen.canRetry} onRetry={retry} onNewSearch={newSearch} />
     }
   }
 }
