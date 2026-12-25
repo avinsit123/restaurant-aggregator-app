@@ -132,6 +132,13 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
+  it('shows the server message when the searches are used up', async () => {
+    fakeApi(429)
+    await search('ramen')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('from server')
+  })
+
   it('goes back to an empty home screen on New search', async () => {
     fakeApi(ramen)
     const user = await search('ramen in Capitol Hill')
