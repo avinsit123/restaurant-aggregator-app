@@ -15,6 +15,7 @@ Fields (type, default, environment variable):
     visitor_daily_searches int        10                            VISITOR_DAILY_SEARCHES
     site_daily_searches    int        100                           SITE_DAILY_SEARCHES
     site_monthly_searches  int        1000                          SITE_MONTHLY_SEARCHES
+    rate_limit_storage_url str        memory://                     RATE_LIMIT_STORAGE_URL
 
 Rules:
     - Fail fast: `settings = Settings()` runs on first import, so a missing required
@@ -53,6 +54,7 @@ class Settings(BaseSettings):
   visitor_daily_searches: int = 10
   site_daily_searches: int = 100
   site_monthly_searches: int = 1000
+  rate_limit_storage_url: str = "memory://"
   arize_space_id: str | None = None
   arize_api_key: SecretStr | None = None
   

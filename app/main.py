@@ -13,7 +13,7 @@ from app.agent.geocoding import geocoder
 from app.agent.openrouter import OpenRouterSessionMiddleware, openrouter_extra_body
 from app.agent.restaurant_agent import RestaurantAgent
 from app.agent.tools import browse_website, search_google_places
-from app.api.rate_limit import CREATE_TABLE
+from app.api.rate_limit import limiter
 from app.api.routes import router
 from app.config import settings
 from app.services.location_resolver import LocationResolver
@@ -72,9 +72,6 @@ async def lifespan(app: FastAPI):
     pool = build_pool()
     checkpointer = build_checkpointer(pool)
     checkpointer.setup()
-    with pool.connection() as connection:
-        connection.execute(CREATE_TABLE)
-    app.state.db_pool = pool
     agent = RestaurantAgent(
         build_model(),
         [search_google_places, browse_website],
@@ -89,6 +86,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Restaurant Finder", lifespan=lifespan)
+app.state.limiter = limiter
 app.include_router(router)
 # Mounted last so the API routes match first. static/ is the frontend build (npm --prefix frontend run build);
 # check_dir=False lets the API start without it, in which case / returns 404
