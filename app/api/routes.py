@@ -23,23 +23,38 @@ Done when: GET /health returns 200 and both search endpoints reach SearchService
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
-from app.api.schemas import RefinementRequest, SearchRequest, SearchResponse
 from app.api.deps import SearchServiceDep
+from app.api.rate_limit import (
+    SEARCH_GLOBAL_SCOPE,
+    SEARCH_IP_SCOPE,
+    global_key,
+    global_limit,
+    limiter,
+    per_ip_limit,
+)
+from app.api.schemas import RefinementRequest, SearchRequest, SearchResponse
 
 router = APIRouter()
 
 
 @router.post("/searches", response_model=SearchResponse)
-def create_search(body: SearchRequest, search_service: SearchServiceDep) -> SearchResponse:
+@limiter.shared_limit(per_ip_limit, scope=SEARCH_IP_SCOPE)
+@limiter.shared_limit(global_limit, scope=SEARCH_GLOBAL_SCOPE, key_func=global_key)
+def create_search(request: Request, body: SearchRequest, search_service: SearchServiceDep) -> SearchResponse:
     return search_service.start(body.query, body.coords)
-    
+
 
 @router.post("/searches/{search_id}/refinements", response_model=SearchResponse)
-def refine_search(search_id: UUID, body: RefinementRequest, search_service: SearchServiceDep) -> SearchResponse:
+@limiter.shared_limit(per_ip_limit, scope=SEARCH_IP_SCOPE)
+@limiter.shared_limit(global_limit, scope=SEARCH_GLOBAL_SCOPE, key_func=global_key)
+def refine_search(
+    request: Request, search_id: UUID, body: RefinementRequest, search_service: SearchServiceDep
+) -> SearchResponse:
     return search_service.refine(search_id, body.message, body.coords)
+
 
 @router.get("/health")
 def health() -> dict:
-    return {"status" : "ok"}
+    return {"status": "ok"}

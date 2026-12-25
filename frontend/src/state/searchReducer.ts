@@ -27,6 +27,7 @@ export type SearchAction =
 
 export const GENERIC_ERROR = 'Something went wrong. Please try again.'
 export const EXPIRED_ERROR = 'This search has expired. Start a new search.'
+export const RATE_LIMIT_ERROR = 'Too many searches right now. Please wait a minute and try again.'
 
 export const initialState: SearchState = {
   screen: { kind: 'home' },
@@ -62,9 +63,14 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
     case 'requestFailed': {
       // 404 only comes from refining a search whose thread is gone; retrying can't fix that
       const expired = action.status === 404
+      const message = expired
+        ? EXPIRED_ERROR
+        : action.status === 429
+          ? RATE_LIMIT_ERROR
+          : GENERIC_ERROR
       return {
         ...state,
-        screen: { kind: 'error', message: expired ? EXPIRED_ERROR : GENERIC_ERROR, expired },
+        screen: { kind: 'error', message, expired },
       }
     }
 

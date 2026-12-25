@@ -47,6 +47,8 @@ class Settings(BaseSettings):
   max_search_calls: int = 4 
   max_browse_calls: int = 15
   http_timeout_seconds : float = 15
+  rate_limit_per_ip: str = "5/minute;30/day"
+  rate_limit_global: str = "100/day"
   arize_space_id: str | None = None
   arize_api_key: SecretStr | None = None
   
