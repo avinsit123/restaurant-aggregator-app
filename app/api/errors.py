@@ -18,22 +18,33 @@ Done when: an unknown search_id gets 404, and a forced exception gets 500 with t
 generic message and the traceback appears in the logs.
 """
 
-from fastapi import FastAPI
-from app.services.errors import SearchNotFoundError
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-import logging
+from slowapi.errors import RateLimitExceeded
+
+from app.services.errors import SearchNotFoundError
 
 logger = logging.getLogger("fastapi_app")
 
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(SearchNotFoundError, search_not_found_exception_handler)
+    app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
     app.add_exception_handler(Exception, generic_handler)
 
-def search_not_found_exception_handler(request: Request, exc: SearchNotFoundError): 
-    return JSONResponse(status_code=404, content={"detail" : "Search not found. Start a new search."})
 
-def generic_handler(request: Request, exec: Exception): 
+def search_not_found_exception_handler(request: Request, exc: SearchNotFoundError) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": "Search not found. Start a new search."})
+
+
+def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    logger.warning("Rate limit exceeded on %s: %s", request.url.path, exc.detail)
+    return JSONResponse(status_code=429, content={"detail": "Too many requests. Please try again later."})
+
+
+def generic_handler(request: Request, exec: Exception) -> JSONResponse:
     logger.exception("Unhandled error", exc_info=exec)
     return JSONResponse(status_code=500, content={"detail": "Something went wrong. try again"})
 

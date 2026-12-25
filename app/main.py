@@ -13,6 +13,8 @@ from app.agent.geocoding import geocoder
 from app.agent.openrouter import OpenRouterSessionMiddleware, openrouter_extra_body
 from app.agent.restaurant_agent import RestaurantAgent
 from app.agent.tools import browse_website, search_google_places
+from app.api.errors import register_error_handlers
+from app.api.rate_limit import limiter
 from app.api.routes import router
 from app.config import settings
 from app.services.location_resolver import LocationResolver
@@ -20,7 +22,6 @@ from app.services.photo_service import PhotoService
 from app.services.result_assembler import ResultAssembler
 from app.services.search_service import SearchService
 from app.tracing import setup_tracing
-from app.api.errors import register_error_handlers
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
@@ -85,6 +86,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Restaurant Finder", lifespan=lifespan)
+app.state.limiter = limiter
 app.include_router(router)
 # Mounted last so the API routes match first. static/ is the frontend build (npm --prefix frontend run build);
 # check_dir=False lets the API start without it, in which case / returns 404

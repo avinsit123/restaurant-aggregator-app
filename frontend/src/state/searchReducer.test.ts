@@ -5,6 +5,7 @@ import ramenFixture from '../test/fixtures/ramenWithLocation.json'
 import {
   EXPIRED_ERROR,
   GENERIC_ERROR,
+  RATE_LIMIT_ERROR,
   initialState,
   searchReducer,
   type SearchAction,
@@ -79,6 +80,7 @@ describe('searchReducer', () => {
     [504, GENERIC_ERROR, false],
     [0, GENERIC_ERROR, false],
     [422, GENERIC_ERROR, false],
+    [429, RATE_LIMIT_ERROR, false],
     [404, EXPIRED_ERROR, true],
   ])('maps a %i failure to "%s" (expired: %s)', (status, message, expired) => {
     const state = run(searchRamen, { type: 'requestFailed', status })
