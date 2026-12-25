@@ -74,19 +74,16 @@ describe('searchReducer', () => {
   })
 
   it.each([
-    [500, 'from server', GENERIC_ERROR, true],
-    [502, 'from server', GENERIC_ERROR, true],
-    [504, 'from server', GENERIC_ERROR, true],
-    [0, 'from server', GENERIC_ERROR, true],
-    [422, 'from server', GENERIC_ERROR, true],
-    [404, 'from server', EXPIRED_ERROR, false],
-    [429, 'from server', 'from server', false],
-    // Cloud Run's own 429 has no JSON body, so client.ts gives it the generic message
-    [429, GENERIC_ERROR, GENERIC_ERROR, true],
-  ])('maps a %i failure saying "%s" to "%s" (can retry: %s)', (status, serverMessage, message, canRetry) => {
-    const state = run(searchRamen, { type: 'requestFailed', status, message: serverMessage })
+    [500, GENERIC_ERROR, false],
+    [502, GENERIC_ERROR, false],
+    [504, GENERIC_ERROR, false],
+    [0, GENERIC_ERROR, false],
+    [422, GENERIC_ERROR, false],
+    [404, EXPIRED_ERROR, true],
+  ])('maps a %i failure to "%s" (expired: %s)', (status, message, expired) => {
+    const state = run(searchRamen, { type: 'requestFailed', status })
 
-    expect(state.screen).toEqual({ kind: 'error', message, canRetry })
+    expect(state.screen).toEqual({ kind: 'error', message, expired })
     expect(state.lastRequest).toEqual(searchRamen.request)
   })
 

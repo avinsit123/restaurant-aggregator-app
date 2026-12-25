@@ -6,7 +6,7 @@ export type Screen =
   | { kind: 'loading'; label: string; phase: 'locating' | 'searching' }
   | { kind: 'results'; response: SearchResponse; refinedWith: string | null }
   | { kind: 'needs_location'; response: SearchResponse; query: string }
-  | { kind: 'error'; message: string; canRetry: boolean }
+  | { kind: 'error'; message: string; expired: boolean }
 
 // What was last sent to the API, so "Try again" can send it again
 export type SentRequest = { type: 'search'; query: string } | { type: 'refine'; message: string }
@@ -21,7 +21,7 @@ export type SearchAction =
   | { type: 'locating'; query: string }
   | { type: 'requestStarted'; request: SentRequest }
   | { type: 'requestSucceeded'; response: SearchResponse }
-  | { type: 'requestFailed'; status: number; message: string }
+  | { type: 'requestFailed'; status: number; message?: string }
   | { type: 'restore'; searchId: string; response: SearchResponse; refinedWith: string | null; lastRequest: SentRequest | null }
   | { type: 'newSearch' }
 
@@ -62,15 +62,12 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
     case 'requestFailed': {
       // 404 only comes from refining a search whose thread is gone; retrying can't fix that
       const expired = action.status === 404
-      if (expired) {
-        return { ...state, screen: { kind: 'error', message: EXPIRED_ERROR, canRetry: false } }
+      // A 429 says which search limit was reached
+      const message = action.status === 429 && action.message ? action.message : GENERIC_ERROR
+      return {
+        ...state,
+        screen: { kind: 'error', message: expired ? EXPIRED_ERROR : message, expired },
       }
-      // Our 429s say which limit was reached. Cloud Run can also send a 429 when it is briefly
-      // overloaded; that one has no message of ours, and trying again can work
-      if (action.status === 429 && action.message !== GENERIC_ERROR) {
-        return { ...state, screen: { kind: 'error', message: action.message, canRetry: false } }
-      }
-      return { ...state, screen: { kind: 'error', message: GENERIC_ERROR, canRetry: true } }
     }
 
     case 'restore':

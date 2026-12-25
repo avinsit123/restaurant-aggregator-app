@@ -1,11 +1,11 @@
 type ErrorStateProps = {
   message: string
-  canRetry: boolean
+  expired: boolean
   onRetry: () => void
   onNewSearch: () => void
 }
 
-export function ErrorState({ message, canRetry, onRetry, onNewSearch }: ErrorStateProps) {
+export function ErrorState({ message, expired, onRetry, onNewSearch }: ErrorStateProps) {
   return (
     <main className="mx-auto flex max-w-[560px] flex-col items-start gap-4 px-4 pt-[72px] pb-16">
       <div role="alert" className="flex w-full gap-3.5 rounded-2xl border border-amber-300 bg-amber-50 p-5">
@@ -16,8 +16,8 @@ export function ErrorState({ message, canRetry, onRetry, onNewSearch }: ErrorSta
         <p className="text-lg font-bold">{message}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {/* Retrying an expired search or a reached limit would fail again, so only a new search is offered */}
-        {canRetry && (
+        {/* Retrying an expired search would 404 again, so only a new search is offered */}
+        {!expired && (
           <button type="button" onClick={onRetry} className="min-h-12 rounded-xl bg-brand px-5.5 font-bold text-white hover:bg-brand-dark">
             Try again
           </button>

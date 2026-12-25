@@ -1,8 +1,7 @@
 """Exercise 4: error handlers.
 
-register_error_handlers(app) is called once from main.py and registers three handlers:
+register_error_handlers(app) is called once from main.py and registers two handlers:
 
-    RateLimitError -> 429, detail is the limit message, which is written for visitors
     SearchNotFoundError -> 404, detail "Search not found. Start a new search."
     Exception (catch-all) -> 500, detail "Something went wrong. Please try again."
         It logs the full traceback with logger.exception.
@@ -10,7 +9,7 @@ register_error_handlers(app) is called once from main.py and registers three han
 Every error body is FastAPI's own shape, {"detail": "..."}. Services raise their
 own exceptions, never HTTPException, so the service layer stays free of HTTP.
 
-No-leak rule: never send exception text to the client, except RateLimitError's. The catch-all's message is
+No-leak rule: never send exception text to the client. The catch-all's message is
 fixed; the details go to the logs only.
 
 SearchNotFoundError lives in services/errors.py (build order step 6).
@@ -20,7 +19,7 @@ generic message and the traceback appears in the logs.
 """
 
 from fastapi import FastAPI
-from app.services.errors import RateLimitError, SearchNotFoundError
+from app.services.errors import SearchNotFoundError
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 import logging
@@ -29,11 +28,7 @@ logger = logging.getLogger("fastapi_app")
 
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(SearchNotFoundError, search_not_found_exception_handler)
-    app.add_exception_handler(RateLimitError, rate_limit_exception_handler)
     app.add_exception_handler(Exception, generic_handler)
-
-def rate_limit_exception_handler(request: Request, exc: RateLimitError):
-    return JSONResponse(status_code=429, content={"detail": str(exc)})
 
 def search_not_found_exception_handler(request: Request, exc: SearchNotFoundError): 
     return JSONResponse(status_code=404, content={"detail" : "Search not found. Start a new search."})

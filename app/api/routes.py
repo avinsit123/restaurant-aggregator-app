@@ -5,9 +5,9 @@ not `async def`: FastAPI then runs them on worker threads, which our blocking
 calls need. The service is injected through `SearchServiceDep` from deps.py.
 
     POST /searches                          body: SearchRequest
-        -> SearchResponse, calls service.start(query, coords, visitor)
+        -> SearchResponse, calls service.start(query, coords)
     POST /searches/{search_id}/refinements  path: search_id (UUID), body: RefinementRequest
-        -> SearchResponse, calls service.refine(search_id, message, coords, visitor)
+        -> SearchResponse, calls service.refine(search_id, message, coords)
     GET  /health
         -> {"status": "ok"}, calls nothing: no database or external calls
 
@@ -23,24 +23,23 @@ Done when: GET /health returns 200 and both search endpoints reach SearchService
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api.schemas import RefinementRequest, SearchRequest, SearchResponse
-from app.api.deps import SearchServiceDep, VisitorDep
+from app.api.deps import SearchServiceDep
+from app.api.rate_limit import limit_searches
 
 router = APIRouter()
 
 
-@router.post("/searches", response_model=SearchResponse)
-def create_search(body: SearchRequest, search_service: SearchServiceDep, visitor: VisitorDep) -> SearchResponse:
-    return search_service.start(body.query, body.coords, visitor)
+@router.post("/searches", response_model=SearchResponse, dependencies=[Depends(limit_searches)])
+def create_search(body: SearchRequest, search_service: SearchServiceDep) -> SearchResponse:
+    return search_service.start(body.query, body.coords)
     
 
-@router.post("/searches/{search_id}/refinements", response_model=SearchResponse)
-def refine_search(
-    search_id: UUID, body: RefinementRequest, search_service: SearchServiceDep, visitor: VisitorDep
-) -> SearchResponse:
-    return search_service.refine(search_id, body.message, body.coords, visitor)
+@router.post("/searches/{search_id}/refinements", response_model=SearchResponse, dependencies=[Depends(limit_searches)])
+def refine_search(search_id: UUID, body: RefinementRequest, search_service: SearchServiceDep) -> SearchResponse:
+    return search_service.refine(search_id, body.message, body.coords)
 
 @router.get("/health")
 def health() -> dict:

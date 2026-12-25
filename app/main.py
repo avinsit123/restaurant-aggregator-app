@@ -13,11 +13,11 @@ from app.agent.geocoding import geocoder
 from app.agent.openrouter import OpenRouterSessionMiddleware, openrouter_extra_body
 from app.agent.restaurant_agent import RestaurantAgent
 from app.agent.tools import browse_website, search_google_places
+from app.api.rate_limit import CREATE_TABLE
 from app.api.routes import router
 from app.config import settings
 from app.services.location_resolver import LocationResolver
 from app.services.photo_service import PhotoService
-from app.services.rate_limiter import RateLimiter
 from app.services.result_assembler import ResultAssembler
 from app.services.search_service import SearchService
 from app.tracing import setup_tracing
@@ -72,13 +72,9 @@ async def lifespan(app: FastAPI):
     pool = build_pool()
     checkpointer = build_checkpointer(pool)
     checkpointer.setup()
-    rate_limiter = RateLimiter(
-        pool,
-        visitor_daily=settings.visitor_daily_searches,
-        site_daily=settings.site_daily_searches,
-        site_monthly=settings.site_monthly_searches,
-    )
-    rate_limiter.setup()
+    with pool.connection() as connection:
+        connection.execute(CREATE_TABLE)
+    app.state.db_pool = pool
     agent = RestaurantAgent(
         build_model(),
         [search_google_places, browse_website],
@@ -86,7 +82,7 @@ async def lifespan(app: FastAPI):
         model_middleware=[OpenRouterSessionMiddleware()],
     )
     app.state.search_service = SearchService(
-        agent, LocationResolver(geocoder), ResultAssembler(), PhotoService(), rate_limiter
+        agent, LocationResolver(geocoder), ResultAssembler(), PhotoService()
     )
     yield
     pool.close()
