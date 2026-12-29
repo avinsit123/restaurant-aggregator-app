@@ -1,6 +1,6 @@
 # Restaurant Finder
 
-**Live app:** https://restaurant-finder-8044127376.us-east5.run.app/
+**Live app:** https://findmybite.dev/
 
 An agentic restaurant search app that handles nuanced, multi-constraint dining queries (dietary needs, neighborhood, budget, vibe, hours).
 
@@ -14,7 +14,8 @@ An agentic restaurant search app that handles nuanced, multi-constraint dining q
 
 ```mermaid
 flowchart LR
-    UI["React + Leaflet UI"] --> API["FastAPI (Cloud Run)"]
+    UI["React + Leaflet UI"] --> CF["Cloudflare (DNS, TLS, WAF & Worker Proxy)"]
+    CF --> API["FastAPI (Cloud Run)"]
     API <--> PG["Neon Postgres (LangGraph Checkpointer)"]
     API --> OR["OpenRouter (Claude Haiku 5.5)"]
     API --> GP["Google Places, Geocoding & Photos"]
