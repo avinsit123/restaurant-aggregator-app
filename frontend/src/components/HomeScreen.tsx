@@ -37,7 +37,7 @@ export function HomeScreen({ onSearch, recentSearches = [], onOpenRecent }: Home
       )}
       <p className="max-w-[460px] text-center text-[13px] text-stone-600">
         When you first search, your browser asks once for your location so we can find places near you and show
-        distances. It is rounded to about 100 m and never stored.
+        distances. We only use your approximate location, and your exact location never leaves your browser.
       </p>
     </main>
   )

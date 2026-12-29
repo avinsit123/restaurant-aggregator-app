@@ -117,7 +117,7 @@ def test_a_body_without_text_points_the_model_at_the_site_data():
     html = b"""<html><head><script>window.__BOOTSTRAP_STATE__ = {"about": "Mumbai street food"};</script></head>
     <body><div id="app"></div></body></html>"""
     text = format_page(build_document(html, PAGE_URL), 1)
-    assert "built by JavaScript" in text and "Page 2: site data" in text
+    assert "no readable text" in text and "Page 2: site data" in text
 
 
 def test_links_are_same_site_deduped_and_menu_links_first():

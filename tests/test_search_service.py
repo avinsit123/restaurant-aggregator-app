@@ -9,7 +9,7 @@ from app.services.search_service import SearchService
 class FakeAgent:
     def __init__(self, restaurants: list[Restaurant], picked_ids: list[str]):
         picks = [RankedPick(candidate_id=id, reason="Fits", matched=[], caveats=[]) for id in picked_ids]
-        answer = FinalAnswer(status="ok", interpreted_query="dinner", assumptions=[], picks=picks)
+        answer = FinalAnswer(status="ok", interpreted_query="dinner", assumptions=[], picks=picks, suggested_refinements=[])
         self._result = SimpleNamespace(answer=answer, candidates={r.id: r for r in restaurants})
 
     def run(self, *_):

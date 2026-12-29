@@ -256,6 +256,11 @@ export interface components {
              * @description Ranked best first, 0 to 5 results
              */
             results: components["schemas"]["ResultItem"][];
+            /**
+             * Suggested Refinements
+             * @description Follow-ups for this search; send one as a refinement message
+             */
+            suggested_refinements: string[];
         };
         /** ValidationError */
         ValidationError: {

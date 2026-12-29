@@ -300,7 +300,7 @@ def format_page(document: Document, page: int) -> str:
 
     notices = ""
     if page == 1 and not document.has_text:
-        notices += ("\n[The page body has no text: it is probably built by JavaScript. "
+        notices += ("\n[The page content has no readable text. "
                     "The site data pages may still hold its content.]")
     if page < total:
         notices += f"\n[More on page {page + 1}. Call browse_website with page={page + 1}.]"

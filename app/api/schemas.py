@@ -39,6 +39,7 @@ SearchResponse
     interpreted_query: str
     assumptions: list of str
     results: list of ResultItem, ranked, 0-5
+    suggested_refinements: list of str, 0-3
 
 Rounding coordinates in the model itself means no unrounded value can reach deeper code.
 
@@ -122,3 +123,6 @@ class SearchResponse(BaseModel):
     interpreted_query: str = Field(description="One line restating what the user wants")
     assumptions: list[str] = Field(description="Choices made that the user did not state")
     results: list[ResultItem] = Field(max_length=5, description="Ranked best first, 0 to 5 results")
+    suggested_refinements: list[str] = Field(
+        max_length=3, description="Follow-ups for this search; send one as a refinement message"
+    )

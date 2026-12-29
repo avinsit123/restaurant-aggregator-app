@@ -60,7 +60,7 @@ export function NeedsLocationScreen({ query, onPlace, onUseLocation }: NeedsLoca
               value={place}
               maxLength={MAX_PLACE_LENGTH}
               onChange={(event) => setPlace(event.target.value)}
-              placeholder="e.g. Fremont, Seattle"
+              placeholder="e.g. Brooklyn, New York"
               className="min-h-12 min-w-0 flex-[1_1_240px] rounded-xl border border-brand-line bg-white px-4 outline-none placeholder:text-stone-500 focus:border-brand"
             />
             <button type="submit" className="min-h-12 w-full rounded-xl bg-brand px-5.5 font-bold text-white hover:bg-brand-dark sm:w-auto">
@@ -91,7 +91,7 @@ export function NeedsLocationScreen({ query, onPlace, onUseLocation }: NeedsLoca
           </p>
         )}
         <p className="text-[13px] text-stone-600">
-          Your browser asks you first. Your location is rounded to about 100 m, used for this search only, and never stored.
+          Your browser asks you first. We only use your approximate location, and your exact location never leaves your browser.
         </p>
       </section>
     </main>

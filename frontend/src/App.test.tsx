@@ -9,10 +9,10 @@ import ramenNoLocationFixture from './test/fixtures/ramenNoLocation.json'
 import ramenWithLocationFixture from './test/fixtures/ramenWithLocation.json'
 import { server } from './test/server'
 
-// Real responses from the live API
-const ramen = ramenNoLocationFixture as SearchResponse
-const ramenNearby = ramenWithLocationFixture as SearchResponse
-const needsLocation = needsLocationFixture as SearchResponse
+// Real responses from the live API, recorded before it returned suggested_refinements
+const ramen = { ...ramenNoLocationFixture, suggested_refinements: ['Cheaper', 'With vegan broth'] } as SearchResponse
+const ramenNearby = { ...ramenWithLocationFixture, suggested_refinements: [] } as SearchResponse
+const needsLocation = { ...needsLocationFixture, suggested_refinements: [] } as SearchResponse
 
 type Sent = { url: string; body: Record<string, unknown> }
 
@@ -77,15 +77,24 @@ describe('App', () => {
     expect(screen.getAllByText(/mi away/).length).toBeGreaterThan(0)
   })
 
-  it('refines the same search and says what changed', async () => {
+  it('sends a suggested refinement as written and says what changed', async () => {
     const sent = fakeApi(ramen, ramen)
     const user = await search('ramen in Capitol Hill')
     await screen.findAllByRole('article')
 
-    await user.click(screen.getByRole('button', { name: 'Cheaper' }))
+    await user.click(screen.getByRole('button', { name: 'With vegan broth' }))
 
-    expect(await screen.findByText('Updated for “cheaper”.')).toBeInTheDocument()
-    expect(sent[1]).toEqual({ url: `/searches/${ramen.search_id}/refinements`, body: { message: 'cheaper' } })
+    expect(await screen.findByText('Updated for “With vegan broth”.')).toBeInTheDocument()
+    expect(sent[1]).toEqual({ url: `/searches/${ramen.search_id}/refinements`, body: { message: 'With vegan broth' } })
+  })
+
+  it('still lets the user type a refinement when a response has no suggestions', async () => {
+    fakeApi(ramenNoLocationFixture as unknown as SearchResponse)
+    await search('ramen in Capitol Hill')
+    await screen.findAllByRole('article')
+
+    expect(screen.getByRole('textbox', { name: 'Refinement' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cheaper' })).not.toBeInTheDocument()
   })
 
   it('asks where to look, then searches the typed place on the same search', async () => {
@@ -126,7 +135,7 @@ describe('App', () => {
     const user = await search('ramen in Capitol Hill')
     await screen.findAllByRole('article')
 
-    await user.click(screen.getByRole('button', { name: 'Open later' }))
+    await user.click(screen.getByRole('button', { name: 'Cheaper' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This search has expired. Start a new search.')
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()

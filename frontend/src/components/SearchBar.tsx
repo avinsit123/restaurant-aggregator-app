@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { SearchIcon } from './icons'
+import { SearchIcon, UtensilsIcon } from './icons'
 
 // The API rejects longer queries with a 422, so the input stops the user first
 const MAX_QUERY_LENGTH = 300
 
 // Tailwind only generates classes it finds written out in full, so each color set is spelled out here
 const EXAMPLES = [
-  { query: 'ramen in Capitol Hill, open now', badge: '麺', badgeClass: 'bg-orange-100 text-orange-800', borderClass: 'border-orange-200' },
-  { query: 'cheap tacos near me', badge: 'T', badgeClass: 'bg-pink-100 text-pink-800', borderClass: 'border-pink-200' },
-  { query: 'quiet brunch for 6 in Fremont with vegan options', badge: 'B', badgeClass: 'bg-green-100 text-green-800', borderClass: 'border-green-200' },
+  { query: 'ramen near me, open now', badgeClass: 'bg-orange-100 text-orange-800', borderClass: 'border-orange-200' },
+  { query: 'cheap tacos near me', badgeClass: 'bg-pink-100 text-pink-800', borderClass: 'border-pink-200' },
+  { query: 'quiet brunch for 6 with vegan options', badgeClass: 'bg-green-100 text-green-800', borderClass: 'border-green-200' },
 ]
 
 type SearchBarProps = {
@@ -51,7 +51,7 @@ export function SearchBar({ onSearch, disabled = false }: SearchBarProps) {
             value={query}
             maxLength={MAX_QUERY_LENGTH}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="e.g. quiet ramen spot in Capitol Hill, open now"
+            placeholder="e.g. quiet ramen spot near me, open now"
             disabled={disabled}
             className="min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-stone-500"
           />
@@ -76,8 +76,8 @@ export function SearchBar({ onSearch, disabled = false }: SearchBarProps) {
               onClick={() => pickExample(example.query)}
               className={`inline-flex min-h-11 items-center gap-2 rounded-full border bg-white py-0 pr-4 pl-2 text-sm text-zinc-800 hover:bg-stone-50 disabled:opacity-60 ${example.borderClass}`}
             >
-              <span className={`flex size-7 items-center justify-center rounded-full text-xs font-bold ${example.badgeClass}`} aria-hidden="true">
-                {example.badge}
+              <span className={`flex size-7 items-center justify-center rounded-full ${example.badgeClass}`} aria-hidden="true">
+                <UtensilsIcon className="size-3.5" />
               </span>
               {example.query}
             </button>

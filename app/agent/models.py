@@ -19,7 +19,7 @@ class Restaurant(BaseModel):
         default=None,
         description="Number of ratings. 4.8 from 15 is weaker evidence than 4.5 from 2,000",
     )
-    price_tier: int | None = Field(default=None, description="1 (inexpensive) to 4 (very expensive)")
+    price_tier: int | None = Field(default=None, description="$ (inexpensive) to $$$$ (very expensive)")
     price_range: str | None = Field(
         default=None, description="Typical price per person; more precise than price_tier"
     )
@@ -35,7 +35,7 @@ class Restaurant(BaseModel):
         default_factory=list, description="Attributes the provider confirmed false"
     )
     open_now: bool | None = Field(
-        default=None, description="Whether the place was open when the search ran"
+        default=None, description="true: open right now. false: closed right now"
     )
     today_hours: str | None = None
     phone: str | None = None
@@ -71,3 +71,7 @@ class FinalAnswer(BaseModel):
         description="Choices you made that the user did not state, e.g. 'any price'"
     )
     picks: list[RankedPick] = Field(description="At most 5, best first. Empty if nothing fits")
+    suggested_refinements: list[str] = Field(
+        description="At most 3 short follow-ups the user could send next, in the user's words, "
+        "specific to this request and these picks"
+    )
