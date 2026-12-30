@@ -16,6 +16,8 @@ dependencies = [
     "openinference-instrumentation-langchain>=0.1.90",
     "arize-otel>=0.14.1",
     "lxml>=6.2.1",
+    "slowapi>=0.1.10",
+    "redis>=8.2.1",
 ]
 
 [build-system]

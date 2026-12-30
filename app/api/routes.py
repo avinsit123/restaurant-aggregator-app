@@ -23,21 +23,24 @@ Done when: GET /health returns 200 and both search endpoints reach SearchService
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from app.api.schemas import RefinementRequest, SearchRequest, SearchResponse
 from app.api.deps import SearchServiceDep
+from app.api.rate_limit import limit_searches
 
 router = APIRouter()
 
 
 @router.post("/searches", response_model=SearchResponse)
-def create_search(body: SearchRequest, search_service: SearchServiceDep) -> SearchResponse:
+@limit_searches
+def create_search(request: Request, body: SearchRequest, search_service: SearchServiceDep) -> SearchResponse:
     return search_service.start(body.query, body.coords)
     
 
 @router.post("/searches/{search_id}/refinements", response_model=SearchResponse)
-def refine_search(search_id: UUID, body: RefinementRequest, search_service: SearchServiceDep) -> SearchResponse:
+@limit_searches
+def refine_search(request: Request, search_id: UUID, body: RefinementRequest, search_service: SearchServiceDep) -> SearchResponse:
     return search_service.refine(search_id, body.message, body.coords)
 
 @router.get("/health")

@@ -1,6 +1,8 @@
 """Exercise 4: error handlers.
 
-register_error_handlers(app) is called once from main.py and registers two handlers:
+register_error_handlers(app) is called once from main.py and registers three handlers:
+
+    RateLimitExceeded -> 429, detail is the limit's message, which is written for visitors
 
     SearchNotFoundError -> 404, detail "Search not found. Start a new search."
     Exception (catch-all) -> 500, detail "Something went wrong. Please try again."
@@ -19,6 +21,9 @@ generic message and the traceback appears in the logs.
 """
 
 from fastapi import FastAPI
+from slowapi.errors import RateLimitExceeded
+
+from app.api.rate_limit import rate_limit_exceeded_handler
 from app.services.errors import SearchNotFoundError
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -27,6 +32,7 @@ import logging
 logger = logging.getLogger("fastapi_app")
 
 def register_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
     app.add_exception_handler(SearchNotFoundError, search_not_found_exception_handler)
     app.add_exception_handler(Exception, generic_handler)
 

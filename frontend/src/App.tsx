@@ -129,7 +129,8 @@ function App() {
       }
     } catch (error) {
       if (isCurrent()) {
-        dispatch({ type: 'requestFailed', status: error instanceof ApiError ? error.status : 0 })
+        const { status, message } = error instanceof ApiError ? error : { status: 0, message: undefined }
+        dispatch({ type: 'requestFailed', status, message })
       }
     }
   }

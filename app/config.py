@@ -12,6 +12,10 @@ Fields (type, default, environment variable):
     max_search_calls       int        4                             MAX_SEARCH_CALLS
     max_browse_calls       int        15                            MAX_BROWSE_CALLS
     http_timeout_seconds   float      15                            HTTP_TIMEOUT_SECONDS
+    visitor_daily_searches int        10                            VISITOR_DAILY_SEARCHES
+    site_daily_searches    int        100                           SITE_DAILY_SEARCHES
+    site_monthly_searches  int        1000                          SITE_MONTHLY_SEARCHES
+    rate_limit_storage_url str        memory://                     RATE_LIMIT_STORAGE_URL
 
 Rules:
     - Fail fast: `settings = Settings()` runs on first import, so a missing required
@@ -47,6 +51,10 @@ class Settings(BaseSettings):
   max_search_calls: int = 4 
   max_browse_calls: int = 15
   http_timeout_seconds : float = 15
+  visitor_daily_searches: int = 10
+  site_daily_searches: int = 100
+  site_monthly_searches: int = 1000
+  rate_limit_storage_url: str = "memory://"
   arize_space_id: str | None = None
   arize_api_key: SecretStr | None = None
   

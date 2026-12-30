@@ -21,7 +21,7 @@ export type SearchAction =
   | { type: 'locating'; query: string }
   | { type: 'requestStarted'; request: SentRequest }
   | { type: 'requestSucceeded'; response: SearchResponse }
-  | { type: 'requestFailed'; status: number }
+  | { type: 'requestFailed'; status: number; message?: string }
   | { type: 'restore'; searchId: string; response: SearchResponse; refinedWith: string | null; lastRequest: SentRequest | null }
   | { type: 'newSearch' }
 
@@ -62,9 +62,11 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
     case 'requestFailed': {
       // 404 only comes from refining a search whose thread is gone; retrying can't fix that
       const expired = action.status === 404
+      // A 429 says which search limit was reached
+      const message = action.status === 429 && action.message ? action.message : GENERIC_ERROR
       return {
         ...state,
-        screen: { kind: 'error', message: expired ? EXPIRED_ERROR : GENERIC_ERROR, expired },
+        screen: { kind: 'error', message: expired ? EXPIRED_ERROR : message, expired },
       }
     }
 
